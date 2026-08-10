@@ -1,0 +1,157 @@
+import "server-only";
+import { id, init } from "@instantdb/admin";
+import {
+  DATA_APP_PERMISSIONS,
+  DATA_APP_PERMISSIONS_VERSION,
+} from "@/lib/instant/data-permissions";
+import { schemaSpecToInstant } from "@/lib/schema/compiler";
+import { STARTER_SCHEMA } from "@/lib/schema/starter";
+import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
+import { controlDb, HttpError } from "./control";
+import { getServerEnv } from "./env";
+import { platformApi } from "./platform";
+
+const tenantPromises = new Map<string, Promise<Tenant>>();
+
+type DataAppRecord = {
+  id: string;
+  userId: string;
+  appId?: string;
+  encryptedAdminToken?: string;
+  status: string;
+  error?: string;
+  clientAccessVersion?: number;
+};
+
+export type Tenant = {
+  userId: string;
+  appId: string;
+  adminToken: string;
+};
+
+async function findDataApp(userId: string): Promise<DataAppRecord | undefined> {
+  const result = await controlDb().query({
+    dataApps: { $: { where: { userId }, limit: 1 } },
+  });
+  return result.dataApps[0] as DataAppRecord | undefined;
+}
+
+function resolvedTenant(record: DataAppRecord): Tenant | undefined {
+  if (record.status !== "ready" || !record.appId || !record.encryptedAdminToken)
+    return;
+  return {
+    userId: record.userId,
+    appId: record.appId,
+    adminToken: decryptSecret(
+      record.encryptedAdminToken,
+      getServerEnv().DATA_APP_ENCRYPTION_KEY,
+    ),
+  };
+}
+
+async function provision(userId: string, email?: string): Promise<Tenant> {
+  const existing = await findDataApp(userId);
+  const ready = existing && resolvedTenant(existing);
+  if (ready) {
+    if (existing.clientAccessVersion !== DATA_APP_PERMISSIONS_VERSION) {
+      await platformApi().pushPerms(ready.appId, {
+        perms: DATA_APP_PERMISSIONS,
+      });
+      await controlDb().transact(
+        controlDb().tx.dataApps[existing.id].update({
+          clientAccessVersion: DATA_APP_PERMISSIONS_VERSION,
+          updatedAt: new Date(),
+        }),
+      );
+    }
+    return ready;
+  }
+  if (existing?.status === "provisioning") {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      const current = await findDataApp(userId);
+      const resolved = current && resolvedTenant(current);
+      if (resolved) return resolved;
+      if (current?.status === "error") break;
+    }
+    throw new HttpError(
+      503,
+      "Your private database is still being prepared. Try again in a moment.",
+    );
+  }
+
+  const db = controlDb();
+  const claimId = existing?.id ?? id();
+  const now = new Date();
+  await db.transact(
+    db.tx.dataApps[claimId].update({
+      userId,
+      status: "provisioning",
+      error: undefined,
+      createdAt: now,
+      updatedAt: now,
+    }),
+  );
+
+  try {
+    const { app } = await platformApi().createApp({
+      title: `Projectpaper — ${email ?? userId}`,
+      schema: schemaSpecToInstant(STARTER_SCHEMA),
+      perms: DATA_APP_PERMISSIONS,
+    });
+    const encryptedAdminToken = encryptSecret(
+      app.adminToken,
+      getServerEnv().DATA_APP_ENCRYPTION_KEY,
+    );
+    await db.transact(
+      db.tx.dataApps[claimId].update({
+        appId: app.id,
+        encryptedAdminToken,
+        clientAccessVersion: DATA_APP_PERMISSIONS_VERSION,
+        status: "ready",
+        error: undefined,
+        updatedAt: new Date(),
+      }),
+    );
+    return { userId, appId: app.id, adminToken: app.adminToken };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Provisioning failed.";
+    await db.transact(
+      db.tx.dataApps[claimId].update({
+        status: "error",
+        error: message,
+        updatedAt: new Date(),
+      }),
+    );
+    throw new HttpError(503, `We could not create your data app: ${message}`);
+  }
+}
+
+export function ensureTenant(userId: string, email?: string): Promise<Tenant> {
+  const running = tenantPromises.get(userId);
+  if (running) return running;
+  const promise = provision(userId, email).finally(() =>
+    tenantPromises.delete(userId),
+  );
+  tenantPromises.set(userId, promise);
+  return promise;
+}
+
+export async function resolveTenant(userId: string): Promise<Tenant> {
+  const record = await findDataApp(userId);
+  const tenant = record && resolvedTenant(record);
+  if (!tenant) {
+    throw new HttpError(409, "Your personal data app is not ready yet.");
+  }
+  return tenant;
+}
+
+export async function tenantDb(userId: string) {
+  const tenant = await resolveTenant(userId);
+  return init({
+    appId: tenant.appId,
+    adminToken: tenant.adminToken,
+    useDateObjects: true,
+  });
+}

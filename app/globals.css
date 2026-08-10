@@ -1,26 +1,78 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import "./colors.css";
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--grayscale-1);
+  --color-foreground: var(--grayscale-12);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+  --color-grayscale-0: var(--grayscale-0);
+  --color-grayscale-1: var(--grayscale-1);
+  --color-grayscale-2: var(--grayscale-2);
+  --color-grayscale-3: var(--grayscale-3);
+  --color-grayscale-4: var(--grayscale-4);
+  --color-grayscale-5: var(--grayscale-5);
+  --color-grayscale-6: var(--grayscale-6);
+  --color-grayscale-7: var(--grayscale-7);
+  --color-grayscale-8: var(--grayscale-8);
+  --color-grayscale-9: var(--grayscale-9);
+  --color-grayscale-10: var(--grayscale-10);
+  --color-grayscale-11: var(--grayscale-11);
+  --color-grayscale-12: var(--grayscale-12);
+  --color-accent-1: var(--accent-1);
+  --color-accent-2: var(--accent-2);
+  --color-accent-3: var(--accent-3);
+  --color-accent-4: var(--accent-4);
+  --color-accent-5: var(--accent-5);
+  --color-accent-6: var(--accent-6);
+  --color-accent-7: var(--accent-7);
+  --color-accent-8: var(--accent-8);
+  --color-accent-9: var(--accent-9);
+  --color-accent-10: var(--accent-10);
+  --color-accent-11: var(--accent-11);
+  --color-accent-12: var(--accent-12);
+  --color-red-3: var(--red-3);
+  --color-red-7: var(--red-7);
+  --color-red-9: var(--red-9);
+  --color-red-10: var(--red-10);
+  --color-green-3: var(--green-3);
+  --color-green-9: var(--green-9);
+  --color-green-11: var(--green-11);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--grayscale-4);
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--grayscale-1);
+  color: var(--grayscale-12);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: var(--accent-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

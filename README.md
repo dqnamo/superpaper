@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Projectpaper
 
-## Getting Started
+Projectpaper is a personal knowledge database with a deliberately split control plane. One Instant app stores accounts, tenant mappings, schema plans, and OAuth state; every signed-in user gets a separate long-lived Instant app for their schema and records. Tenant admin tokens are AES-256-GCM encrypted and never sent to the browser. After control-app authentication, the server mints an app-scoped user token and the browser uses Instant's local-first client directly for live queries and optimistic transactions.
 
-First, run the development server:
+## What is implemented
+
+- Instant email magic-code authentication and first-login data-app provisioning.
+- A starter Notes, Tags, and Tasks schema with many-to-many tagging and optional task-to-note links.
+- A visual schema builder with validated previews, destructive-change warnings, ten-minute plans, fingerprints, explicit rename support in the API, and stale-plan rejection.
+- Schema-derived entity routes with local-first live queries, optimistic CRUD, filtering, indexed sorting, pagination, typed dialogs, relation pickers, and delete confirmation. The shared workspace layout keeps both Instant clients alive across navigation, so route changes don't reconnect or remount the shell.
+- A Chord-derived Base UI component layer, Radix gray/blue themes, system dark mode, mobile navigation, keyboard focus, press feedback, reduced motion, and property-specific transitions.
+- OAuth 2.1 discovery, dynamic public-client registration, authorization code + mandatory PKCE S256, opaque HMAC-hashed tokens, refresh rotation/family revocation, resource binding, and revocation.
+- Stateless Streamable HTTP MCP at `/mcp` using `@modelcontextprotocol/server` v2 with `schema_get`, `schema_plan`, `schema_apply`, `records_list`, `records_create`, `records_update`, and `records_delete`.
+
+## Local setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local
+pnpm exec instant-cli --env .env.local init --title Projectpaper
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The required environment values are:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```dotenv
+NEXT_PUBLIC_INSTANT_APP_ID=
+INSTANT_APP_ADMIN_TOKEN=
+INSTANT_PLATFORM_TOKEN=
+DATA_APP_ENCRYPTION_KEY=
+OAUTH_TOKEN_PEPPER=
+APP_ORIGIN=http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create `INSTANT_PLATFORM_TOKEN` under Instant Dashboard → Settings → New Access Token. Generate both cryptographic keys with `openssl rand -base64 32`. The platform token and all admin tokens are server-only.
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm check             # Biome formatting and linting
+pnpm typecheck         # TypeScript
+pnpm test              # unit tests
+pnpm test:integration  # disposable Instant apps and cross-app isolation
+pnpm test:e2e          # Playwright desktop and mobile
+pnpm build             # production Next.js build
+MCP_ACCESS_TOKEN=... pnpm mcp:smoke # official MCP client smoke test
+SMOKE_USER_EMAIL=... pnpm oauth:smoke # production OAuth + MCP flow
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The integration suite creates two temporary Instant apps, which Instant automatically expires. Production provisioning creates one long-lived app per account.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## OAuth and MCP
 
-## Deploy on Vercel
+Point an OAuth-capable MCP client at:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```text
+https://projectpaper-hyperaide.vercel.app/mcp
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The protected-resource and authorization-server metadata are exposed below `/.well-known/`. Public clients register at `/oauth/register`, request consent at `/oauth/authorize`, exchange or refresh at `/oauth/token`, and revoke at `/oauth/revoke`.
+
+Schema writes always use a `schema_plan` → `schema_apply` sequence. Record deletes require `confirm: true`. The server validates every entity, field, filter, sort, relation, tenant, token audience, and scope against live state before touching a data app.
+
+The smoke command expects an OAuth access token with all four Projectpaper scopes. It connects through the official MCP v2 client, checks the tool catalog, adds and later removes a temporary field, and exercises create, update, query, and confirmed delete against Notes.
+
+The OAuth smoke command is intended for deployment verification. It authenticates a named control-app user with the local admin credential, then verifies dynamic registration, PKCE, audience binding, code reuse rejection, scope enforcement, refresh rotation and reuse detection, revocation, tenant provisioning, and the complete MCP smoke flow against `APP_ORIGIN`.

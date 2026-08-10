@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import {
+  isScopeSubset,
+  parseScopes,
+  pkceChallenge,
+  validateRedirectUri,
+  verifyPkce,
+} from "./core";
+import {
+  isAccessTokenActive,
+  isAuthorizationCodeInactive,
+  isRefreshReuse,
+  requireScope,
+} from "./token-state";
+
+describe("OAuth 2.1 rules", () => {
+  it("requires exact PKCE S256 verification", () => {
+    const verifier = "a".repeat(64);
+    expect(verifyPkce(verifier, pkceChallenge(verifier))).toBe(true);
+    expect(
+      verifyPkce(`${verifier.slice(0, -1)}b`, pkceChallenge(verifier)),
+    ).toBe(false);
+    expect(verifyPkce("short", pkceChallenge("short"))).toBe(false);
+  });
+
+  it("accepts HTTPS and loopback redirects only", () => {
+    expect(validateRedirectUri("https://agent.example/callback")).toBe(
+      "https://agent.example/callback",
+    );
+    expect(validateRedirectUri("http://127.0.0.1:49152/callback")).toContain(
+      "127.0.0.1",
+    );
+    expect(() =>
+      validateRedirectUri("http://agent.example/callback"),
+    ).toThrow();
+    expect(() =>
+      validateRedirectUri("https://agent.example/callback#fragment"),
+    ).toThrow();
+  });
+
+  it("enforces supported and granted scopes", () => {
+    expect(parseScopes("schema:read data:write")).toEqual([
+      "schema:read",
+      "data:write",
+    ]);
+    expect(isScopeSubset(["schema:read"], ["schema:read", "data:read"])).toBe(
+      true,
+    );
+    expect(() => parseScopes("admin:all")).toThrow();
+    expect(() => requireScope(["data:read"], "data:write")).toThrow(
+      /data:write/,
+    );
+  });
+
+  it("treats a rotated refresh token as family reuse", () => {
+    expect(isRefreshReuse({ rotatedAt: new Date() })).toBe(true);
+    expect(isRefreshReuse({ revokedAt: new Date() })).toBe(true);
+    expect(isRefreshReuse({})).toBe(false);
+  });
+
+  it("rejects reused or expired authorization codes", () => {
+    expect(isAuthorizationCodeInactive({ expiresAt: Date.now() + 1_000 })).toBe(
+      false,
+    );
+    expect(
+      isAuthorizationCodeInactive({
+        expiresAt: Date.now() + 1_000,
+        consumedAt: new Date(),
+      }),
+    ).toBe(true);
+    expect(isAuthorizationCodeInactive({ expiresAt: Date.now() - 1 })).toBe(
+      true,
+    );
+  });
+
+  it("binds active access tokens to their audience and revocation state", () => {
+    const token = {
+      expiresAt: Date.now() + 1_000,
+      resource: "https://projectpaper.example/mcp",
+    };
+    expect(isAccessTokenActive(token, token.resource)).toBe(true);
+    expect(isAccessTokenActive(token, "https://other.example/mcp")).toBe(false);
+    expect(
+      isAccessTokenActive({ ...token, revokedAt: new Date() }, token.resource),
+    ).toBe(false);
+    expect(
+      isAccessTokenActive(
+        { ...token, expiresAt: Date.now() - 1 },
+        token.resource,
+      ),
+    ).toBe(false);
+  });
+});

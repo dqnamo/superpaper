@@ -1,0 +1,310 @@
+"use client";
+
+import { id } from "@instantdb/react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createDataClient, type DataClient } from "@/lib/instant/data-client";
+import type { SchemaSpec } from "@/lib/schema/spec";
+import { STARTER_SCHEMA } from "@/lib/schema/starter";
+import { AppShell } from "./app-shell";
+import { type AuthActions, AuthScreen } from "./auth-screen";
+
+const mockAuth: AuthActions = {
+  sendMagicCode: async () => {},
+  signInWithMagicCode: async () => {},
+};
+
+type FakeRecord = { id: string; [key: string]: unknown };
+type FakeTransaction = {
+  operation: "update" | "delete" | "link" | "unlink";
+  entity: string;
+  id: string;
+  value?: Record<string, unknown>;
+};
+
+const linkedNoteId = "11111111-1111-4111-8111-111111111111";
+const linkedTaskId = "22222222-2222-4222-8222-222222222222";
+
+function linkedRecordsFixture(): Record<string, FakeRecord[]> {
+  const note = { id: linkedNoteId, title: "Linked note" };
+  const task = { id: linkedTaskId, title: "Linked task" };
+  return {
+    notes: [
+      {
+        ...note,
+        body: "Relationship destination",
+        tags: [],
+        tasks: [task],
+      },
+    ],
+    tasks: [
+      {
+        ...task,
+        details: "Relationship source",
+        status: "todo",
+        tags: [],
+        note,
+      },
+    ],
+    tags: [],
+  };
+}
+
+function transactionBuilder() {
+  return new Proxy(
+    {},
+    {
+      get: (_target, entity: string) =>
+        new Proxy(
+          {},
+          {
+            get: (_records, recordId: string) => ({
+              update: (value: Record<string, unknown>): FakeTransaction => ({
+                operation: "update",
+                entity,
+                id: recordId,
+                value,
+              }),
+              delete: (): FakeTransaction => ({
+                operation: "delete",
+                entity,
+                id: recordId,
+              }),
+              link: (value: Record<string, unknown>): FakeTransaction => ({
+                operation: "link",
+                entity,
+                id: recordId,
+                value,
+              }),
+              unlink: (value: Record<string, unknown>): FakeTransaction => ({
+                operation: "unlink",
+                entity,
+                id: recordId,
+                value,
+              }),
+            }),
+          },
+        ),
+    },
+  );
+}
+
+function fakeDataClient(
+  records: React.RefObject<Record<string, FakeRecord[]>>,
+  refresh: () => void,
+  queryError: boolean,
+): DataClient {
+  return {
+    auth: { signOut: async () => {} },
+    tx: transactionBuilder(),
+    transact: async (input: FakeTransaction | FakeTransaction[]) => {
+      for (const transaction of Array.isArray(input) ? input : [input]) {
+        const entityRecords = records.current[transaction.entity] ?? [];
+        if (transaction.operation === "update") {
+          const existing = entityRecords.find(
+            (record) => record.id === transaction.id,
+          );
+          if (existing) Object.assign(existing, transaction.value);
+          else entityRecords.push({ id: transaction.id, ...transaction.value });
+          records.current[transaction.entity] = entityRecords;
+        }
+        if (transaction.operation === "delete") {
+          records.current[transaction.entity] = entityRecords.filter(
+            (record) => record.id !== transaction.id,
+          );
+        }
+      }
+      refresh();
+      return {};
+    },
+    useQuery: (query: Record<string, any> | null) => {
+      const data = Object.fromEntries(
+        Object.entries(query ?? {}).map(([entity, definition]) => {
+          let items = [...(records.current[entity] ?? [])];
+          const options = definition.$ ?? {};
+          if (options.where) {
+            items = items.filter((record) =>
+              Object.entries(options.where).every(([field, expected]) => {
+                if (
+                  expected &&
+                  typeof expected === "object" &&
+                  "$ilike" in expected
+                ) {
+                  return String(record[field] ?? "")
+                    .toLowerCase()
+                    .includes(
+                      String(expected.$ilike).replaceAll("%", "").toLowerCase(),
+                    );
+                }
+                return record[field] === expected;
+              }),
+            );
+          }
+          const [sortField, direction] = Object.entries(
+            options.order ?? {},
+          )[0] ?? [undefined, undefined];
+          if (sortField) {
+            items.sort((left, right) =>
+              String(left[sortField]).localeCompare(String(right[sortField])),
+            );
+            if (direction === "desc") items.reverse();
+          }
+          return [
+            entity,
+            items.slice(
+              options.offset ?? 0,
+              (options.offset ?? 0) + (options.limit ?? items.length),
+            ),
+          ];
+        }),
+      );
+      return {
+        data,
+        isLoading: false,
+        error: queryError ? new Error("Data app unavailable.") : undefined,
+      };
+    },
+  } as unknown as DataClient;
+}
+
+function InstantClientProbe({
+  appId,
+  refreshToken,
+  probeTitle,
+}: {
+  appId: string;
+  refreshToken: string;
+  probeTitle: string;
+}) {
+  const client = useMemo(() => createDataClient(appId), [appId]);
+  const [noteId] = useState(id);
+  const [signedIn, setSignedIn] = useState(false);
+  const [status, setStatus] = useState("Connecting to Instant…");
+  const writeStarted = useRef(false);
+  const query = client.useQuery(
+    signedIn
+      ? {
+          notes: {
+            $: { limit: 50, offset: 0 },
+            tags: {},
+            tasks: {},
+          },
+        }
+      : null,
+  );
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        await client.auth.signInWithToken(refreshToken);
+        if (active) {
+          setSignedIn(true);
+          setStatus("Loading the initial live query…");
+        }
+      } catch (error) {
+        if (active)
+          setStatus(
+            error instanceof Error ? error.message : "Instant client failed.",
+          );
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [client, refreshToken]);
+
+  useEffect(() => {
+    if (query.error) setStatus(query.error.message);
+    const notes = query.data?.notes as
+      | Array<{ id: string; title?: string }>
+      | undefined;
+    if (notes?.some((note) => note.id === noteId)) {
+      setStatus("Instant client CRUD passed");
+      return;
+    }
+    if (signedIn && !query.isLoading && !query.error && !writeStarted.current) {
+      writeStarted.current = true;
+      setStatus("Initial query passed; syncing a transaction…");
+      client
+        .transact(
+          client.tx.notes[noteId].update({
+            title: probeTitle,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }),
+        )
+        .catch((error) =>
+          setStatus(
+            error instanceof Error ? error.message : "Instant client failed.",
+          ),
+        );
+    }
+  }, [
+    client,
+    noteId,
+    probeTitle,
+    query.data,
+    query.error,
+    query.isLoading,
+    signedIn,
+  ]);
+
+  return <main className="p-8">{status}</main>;
+}
+
+export function E2EHarness({
+  view,
+  entity,
+  queryError = false,
+  appId,
+  refreshToken,
+  probeTitle = "Browser local-first probe",
+  seedRelations = false,
+}: {
+  view: "auth" | "schema" | "entity" | "settings" | "client";
+  entity?: string;
+  queryError?: boolean;
+  appId?: string;
+  refreshToken?: string;
+  probeTitle?: string;
+  seedRelations?: boolean;
+}) {
+  const [schema, setSchema] = useState<SchemaSpec>(() =>
+    structuredClone(STARTER_SCHEMA),
+  );
+  const records = useRef<Record<string, FakeRecord[]>>(
+    seedRelations ? linkedRecordsFixture() : {},
+  );
+  const [, refresh] = useReducer((value) => value + 1, 0);
+  const dataClient = useMemo(
+    () => fakeDataClient(records, refresh, queryError),
+    [queryError],
+  );
+
+  if (view === "client") {
+    if (!appId || !refreshToken)
+      return <main className="p-8">Missing Instant client credentials.</main>;
+    return (
+      <InstantClientProbe
+        appId={appId}
+        refreshToken={refreshToken}
+        probeTitle={probeTitle}
+      />
+    );
+  }
+  if (view === "auth") return <AuthScreen auth={mockAuth} />;
+
+  return (
+    <AppShell
+      user={{
+        id: "e2e-user",
+        email: "test@projectpaper.dev",
+        refresh_token: "e2e-refresh-token",
+      }}
+      schema={schema}
+      dataClient={dataClient}
+      onSchemaChange={setSchema}
+      route={view === "entity" ? { kind: "entity", entity } : { kind: view }}
+    />
+  );
+}
