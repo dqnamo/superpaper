@@ -1,26 +1,38 @@
 import "server-only";
 import { id } from "@instantdb/admin";
-import { z } from "zod";
+import {
+  assertSortable,
+  combineClauses,
+  type FilterSpec,
+  FilterValidationError,
+  filterClauses,
+  filterListSchema,
+  type SortSpec,
+} from "@/lib/schema/filters";
 import type { EntitySpec, FieldSpec, SchemaSpec } from "@/lib/schema/spec";
 import { findEntity } from "@/lib/schema/spec";
 import { HttpError } from "./control";
 import { getLiveSchema } from "./schema-service";
 import { tenantDb } from "./tenant";
 
-const filterSchema = z.array(
-  z.object({
-    field: z.string(),
-    operator: z.enum(["eq", "not", "like", "gt", "gte", "lt", "lte", "in"]),
-    value: z.unknown(),
-  }),
-);
-
 export type ListRecordsOptions = {
   limit?: number;
   offset?: number;
-  sort?: { field: string; direction: "asc" | "desc" };
+  sort?: SortSpec;
   filters?: unknown;
 };
+
+/** Filter and sort problems are caller mistakes, not server faults. */
+function asHttpError<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof FilterValidationError) {
+      throw new HttpError(400, error.message);
+    }
+    throw error;
+  }
+}
 
 function validateValue(field: FieldSpec, value: unknown): unknown {
   if (value === undefined || value === null || value === "") {
@@ -80,23 +92,9 @@ function filterWhere(
   entity: EntitySpec,
   input: unknown,
 ): Record<string, unknown> | undefined {
-  const filters = filterSchema.parse(input ?? []);
+  const filters = filterListSchema.parse(input ?? []) as FilterSpec[];
   if (!filters.length) return;
-  const fields = new Map(entity.fields.map((field) => [field.name, field]));
-  const clauses = filters.map((filter) => {
-    const field = fields.get(filter.field);
-    if (!field)
-      throw new HttpError(400, `Unknown filter field: ${filter.field}`);
-    if (!field.indexed && filter.operator !== "eq") {
-      throw new HttpError(
-        400,
-        `${filter.field} must be indexed for this filter.`,
-      );
-    }
-    if (filter.operator === "eq") return { [filter.field]: filter.value };
-    return { [filter.field]: { [`$${filter.operator}`]: filter.value } };
-  });
-  return clauses.length === 1 ? clauses[0] : { and: clauses };
+  return asHttpError(() => combineClauses(filterClauses(entity, filters)));
 }
 
 async function context(userId: string, entityName: string) {
@@ -123,12 +121,9 @@ export async function listRecords(
   const where = filterWhere(entity, options.filters);
   if (where) queryOptions.where = where;
   if (options.sort) {
-    const field = entity.fields.find(
-      (candidate) => candidate.name === options.sort?.field,
-    );
-    if (!field?.indexed)
-      throw new HttpError(400, "Sorting requires an indexed field.");
-    queryOptions.order = { [field.name]: options.sort.direction };
+    const sort = options.sort;
+    asHttpError(() => assertSortable(entity, sort));
+    queryOptions.order = { [sort.field]: sort.direction };
   } else {
     queryOptions.order = { serverCreatedAt: "desc" };
   }

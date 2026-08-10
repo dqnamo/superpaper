@@ -8,6 +8,20 @@ export const FIELD_TYPES = [
   "json",
 ] as const;
 
+/**
+ * Entity that stores saved views inside each tenant data app.
+ *
+ * User-authored identifiers must start with a letter, so this name can never
+ * collide with an entity somebody creates through the schema builder or MCP.
+ * It is injected when compiling a schema for Instant and stripped when reading
+ * one back, so it never appears in a `SchemaSpec`.
+ */
+export const VIEWS_ENTITY = "_views";
+
+export function isSystemEntity(name: string): boolean {
+  return name.startsWith("$") || name === VIEWS_ENTITY;
+}
+
 export type FieldType = (typeof FIELD_TYPES)[number];
 export type Cardinality = "one" | "many";
 

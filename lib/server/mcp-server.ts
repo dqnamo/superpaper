@@ -4,6 +4,11 @@ import { z } from "zod";
 import { requireScope } from "@/lib/oauth/token-state";
 import { parseSchemaSpec, renameSpecSchema } from "@/lib/schema/spec";
 import {
+  viewCreateSchema,
+  viewSlugSchema,
+  viewUpdateSchema,
+} from "@/lib/views/spec";
+import {
   createRecord,
   deleteRecord,
   linkRecords,
@@ -15,6 +20,13 @@ import {
   createSchemaPlan,
   getLiveSchema,
 } from "./schema-service";
+import {
+  createView,
+  deleteView,
+  listViews,
+  runView,
+  updateView,
+} from "./view-service";
 
 function identity(auth: AuthInfo | undefined): string {
   const userId = auth?.extra?.userId;
@@ -212,6 +224,89 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
       return result(
         await linkRecords(userId, schema, entity, id, label, targetIds),
       );
+    },
+  );
+
+  server.registerTool(
+    "views_list",
+    {
+      title: "List saved views",
+      description:
+        "List every saved view with its entity, filters, sort, and column selection.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      scope(auth, "data:read");
+      return result({ views: await listViews(identity(auth)) });
+    },
+  );
+
+  server.registerTool(
+    "views_run",
+    {
+      title: "Run a saved view",
+      description:
+        "Run a saved view by slug and return its records. Filters and sort are re-validated against the live schema first.",
+      inputSchema: z.object({
+        slug: viewSlugSchema,
+        limit: z.number().int().min(1).max(100).optional(),
+        offset: z.number().int().min(0).optional(),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug, limit, offset }) => {
+      scope(auth, "data:read");
+      return result(await runView(identity(auth), slug, { limit, offset }));
+    },
+  );
+
+  server.registerTool(
+    "views_create",
+    {
+      title: "Create a saved view",
+      description:
+        "Save a named query over one entity. The entity, filters, sort, and columns are validated against the live schema, and the slug is derived from the name when omitted.",
+      inputSchema: viewCreateSchema,
+    },
+    async (input) => {
+      scope(auth, "data:write");
+      return result({ view: await createView(identity(auth), input) });
+    },
+  );
+
+  server.registerTool(
+    "views_update",
+    {
+      title: "Update a saved view",
+      description:
+        "Update a saved view by slug. Omitted fields are left unchanged; pass null to clear an optional field.",
+      inputSchema: z.object({
+        slug: viewSlugSchema,
+        patch: viewUpdateSchema,
+      }),
+    },
+    async ({ slug, patch }) => {
+      scope(auth, "data:write");
+      return result({ view: await updateView(identity(auth), slug, patch) });
+    },
+  );
+
+  server.registerTool(
+    "views_delete",
+    {
+      title: "Delete a saved view",
+      description:
+        "Delete a saved view. Records are never touched. The caller must explicitly pass confirm: true.",
+      inputSchema: z.object({
+        slug: viewSlugSchema,
+        confirm: z.literal(true),
+      }),
+      annotations: { destructiveHint: true },
+    },
+    async ({ slug }) => {
+      scope(auth, "data:write");
+      return result(await deleteView(identity(auth), slug));
     },
   );
 

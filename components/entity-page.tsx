@@ -11,14 +11,17 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/helpers/classname-helper";
 import type { DataClient } from "@/lib/instant/data-client";
+import { combineClauses, filterClauses } from "@/lib/schema/filters";
 import type {
   EntitySpec,
   FieldSpec,
   LinkSpec,
   SchemaSpec,
 } from "@/lib/schema/spec";
+import { assertViewMatchesSchema, type ViewSpec } from "@/lib/views/spec";
 import { Button, ButtonLink } from "./ui/button";
 import { AlertDialog, Dialog } from "./ui/dialog";
 import { Field } from "./ui/field";
@@ -74,10 +77,15 @@ export function EntityPage({
   entity,
   schema,
   dataClient,
+  view,
+  viewActions,
 }: {
   entity: EntitySpec;
   schema: SchemaSpec;
   dataClient: DataClient;
+  /** When set, the entity is filtered and sorted by this saved view. */
+  view?: ViewSpec;
+  viewActions?: ReactNode;
 }) {
   const [mutationError, setMutationError] = useState("");
   const [offset, setOffset] = useState(0);
@@ -97,44 +105,78 @@ export function EntityPage({
     () => relationInfo(schema, entity.name),
     [entity.name, schema],
   );
+  const pageSize = view?.limit ?? 50;
+  // A view can outlive the schema it was built against. Check before querying,
+  // so a stale view reports why instead of returning nothing.
+  const viewError = useMemo(() => {
+    if (!view) return "";
+    try {
+      assertViewMatchesSchema(schema, view);
+      return "";
+    } catch (caught) {
+      return caught instanceof Error
+        ? caught.message
+        : "This view no longer matches the schema.";
+    }
+  }, [schema, view]);
+  const visibleFields = useMemo(() => {
+    if (!view?.columns?.length) return entity.fields;
+    const chosen = new Set(view.columns);
+    const picked = entity.fields.filter((field) => chosen.has(field.name));
+    return picked.length > 0 ? picked : entity.fields;
+  }, [entity.fields, view]);
   const query = useMemo(() => {
-    const options: Record<string, unknown> = highlightedRecordId
-      ? { limit: 1, offset: 0, where: { id: highlightedRecordId } }
-      : { limit: 50, offset };
-    if (!highlightedRecordId && sort)
-      options.order = { [sort.field]: sort.direction };
-    if (!highlightedRecordId && filterField && filterValue) {
+    if (viewError) return null;
+    const relationQueries = Object.fromEntries(
+      relations.map((relation) => [relation.label, {}]),
+    );
+    if (highlightedRecordId) {
+      return {
+        [entity.name]: {
+          $: { limit: 1, offset: 0, where: { id: highlightedRecordId } },
+          ...relationQueries,
+        },
+      };
+    }
+    const options: Record<string, unknown> = { limit: pageSize, offset };
+    const effectiveSort = sort ?? view?.sort;
+    if (effectiveSort)
+      options.order = { [effectiveSort.field]: effectiveSort.direction };
+    const clauses: Record<string, unknown>[] = view
+      ? filterClauses(entity, view.filters)
+      : [];
+    if (filterField && filterValue) {
       const field = entity.fields.find((item) => item.name === filterField);
       let value: unknown = filterValue;
       if (field?.type === "number") value = Number(filterValue);
       if (field?.type === "boolean") value = filterValue === "true";
       if (field?.type === "date") value = new Date(filterValue);
-      options.where = {
+      clauses.push({
         [filterField]:
           field?.type === "string" ? { $ilike: `%${filterValue}%` } : value,
-      };
+      });
     }
-    const relationQueries = Object.fromEntries(
-      relations.map((relation) => [relation.label, {}]),
-    );
-    return {
-      [entity.name]: { $: options, ...relationQueries },
-    };
+    const where = combineClauses(clauses);
+    if (where) options.where = where;
+    return { [entity.name]: { $: options, ...relationQueries } };
   }, [
     entity,
     filterField,
     filterValue,
     highlightedRecordId,
     offset,
+    pageSize,
     relations,
     sort,
+    view,
+    viewError,
   ]);
   const result = dataClient.useQuery(query);
   const records =
     ((result.data as Record<string, RecordValue[]> | undefined)?.[
       entity.name
     ] as RecordValue[] | undefined) ?? [];
-  const error = mutationError || result.error?.message;
+  const error = mutationError || viewError || result.error?.message;
 
   useEffect(() => {
     if (
@@ -167,16 +209,29 @@ export function EntityPage({
   return (
     <div className="flex min-h-screen flex-col md:min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-grayscale-4 px-5 py-5 md:px-8">
-        <div>
-          <p className="font-mono text-xs text-accent-10">ENTITY</p>
-          <h1 className="mt-1 text-2xl font-semibold capitalize tracking-tight">
-            {entity.name}
+        <div className="min-w-0">
+          <p className="font-mono text-xs text-accent-10">
+            {view ? `VIEW · ${entity.name.toUpperCase()}` : "ENTITY"}
+          </p>
+          <h1
+            className={cn(
+              "mt-1 truncate text-2xl font-semibold tracking-tight",
+              !view && "capitalize",
+            )}
+          >
+            {view ? view.name : entity.name}
           </h1>
+          {view?.description && (
+            <p className="mt-1 text-sm text-grayscale-10">{view.description}</p>
+          )}
         </div>
-        <Button onClick={() => setEditing(null)}>
-          <PlusIcon size={15} />
-          New record
-        </Button>
+        <div className="flex items-center gap-2">
+          {viewActions}
+          <Button onClick={() => setEditing(null)}>
+            <PlusIcon size={15} />
+            New record
+          </Button>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-grayscale-4 bg-grayscale-2/60 px-5 py-3 md:px-8">
         {highlightedRecordId ? (
@@ -266,12 +321,16 @@ export function EntityPage({
               <h2 className="mt-3 text-sm font-semibold">
                 {highlightedRecordId
                   ? "Linked record not found"
-                  : `No ${entity.name} yet`}
+                  : view
+                    ? "No records match this view"
+                    : `No ${entity.name} yet`}
               </h2>
               <p className="mt-1 text-sm text-grayscale-10">
                 {highlightedRecordId
                   ? "It may have been deleted or the relationship may have changed."
-                  : "Create the first record, or adjust the filter."}
+                  : view
+                    ? "Adjust the view's filters, or add a record that matches them."
+                    : "Create the first record, or adjust the filter."}
               </p>
               {highlightedRecordId ? (
                 <ButtonLink
@@ -296,7 +355,7 @@ export function EntityPage({
           <Table.Root>
             <Table.Header>
               <Table.Row>
-                {entity.fields.map((field) => (
+                {visibleFields.map((field) => (
                   <Table.Head key={field.name}>
                     <button
                       type="button"
@@ -340,7 +399,7 @@ export function EntityPage({
                   }
                   className="scroll-mt-12 hover:bg-grayscale-2 data-[highlighted=true]:bg-accent-3 data-[highlighted=true]:shadow-[inset_3px_0_0_var(--accent-9)]"
                 >
-                  {entity.fields.map((field) => (
+                  {visibleFields.map((field) => (
                     <Table.Cell
                       key={field.name}
                       title={displayValue(record[field.name], field)}
@@ -418,15 +477,15 @@ export function EntityPage({
               variant="ghost"
               disabled={offset === 0}
               aria-label="Previous page"
-              onClick={() => setOffset(Math.max(0, offset - 50))}
+              onClick={() => setOffset(Math.max(0, offset - pageSize))}
             >
               <ArrowLeftIcon size={15} />
             </Button>
             <Button
               variant="ghost"
-              disabled={records.length < 50}
+              disabled={records.length < pageSize}
               aria-label="Next page"
-              onClick={() => setOffset(offset + 50)}
+              onClick={() => setOffset(offset + pageSize)}
             >
               <ArrowRightIcon size={15} />
             </Button>
