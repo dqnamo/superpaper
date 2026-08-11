@@ -2,6 +2,7 @@ import "server-only";
 import { id } from "@instantdb/admin";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
+import { PROJECTPAPER_API_KEY_SCOPES } from "@/lib/api-keys/core";
 import {
   isScopeSubset,
   type OAuthScope,
@@ -15,6 +16,7 @@ import {
   isRefreshReuse,
 } from "@/lib/oauth/token-state";
 import { hashToken, randomToken } from "@/lib/security/crypto";
+import { verifyApiKey } from "./api-key-store";
 import { controlDb, HttpError } from "./control";
 import { getServerEnv } from "./env";
 
@@ -420,6 +422,16 @@ export async function revokeToken(token: string) {
 }
 
 export async function verifyMcpAccessToken(token: string): Promise<AuthInfo> {
+  const apiKey = await verifyApiKey(token);
+  if (apiKey) {
+    return {
+      token,
+      clientId: `api-key:${apiKey.id}`,
+      scopes: [...PROJECTPAPER_API_KEY_SCOPES],
+      resource: new URL(`${getServerEnv().APP_ORIGIN}/mcp`),
+      extra: { userId: apiKey.userId, apiKeyId: apiKey.id },
+    };
+  }
   const result = await controlDb().query({
     oauthAccessTokens: {
       $: { where: { tokenHash: tokenHash(token) }, limit: 1 },

@@ -11,6 +11,7 @@ Projectpaper is a personal knowledge database with a deliberately split control 
 - Saved views: named queries over one entity, with filters, indexed sorting, a page size, and an optional column subset. Views are stored in the caller's own data app under a reserved `_views` entity, so a view created over MCP appears in the sidebar live. Every view is re-validated against the schema on write and on read, and data apps created before views existed are backfilled with an additive schema push.
 - A Chord-derived Base UI component layer, Radix gray/blue themes, system dark mode, mobile navigation, keyboard focus, press feedback, reduced motion, and property-specific transitions.
 - OAuth 2.1 discovery, dynamic public-client registration, authorization code + mandatory PKCE S256, opaque HMAC-hashed tokens, refresh rotation/family revocation, resource binding, and revocation.
+- Permanent, user-managed `pp_` API keys for headless MCP clients and future API/SDK access. Keys grant full Projectpaper access, are stored only as domain-separated HMAC hashes, and remain active until revoked.
 - Stateless Streamable HTTP MCP at `/mcp` using `@modelcontextprotocol/server` v2 with `schema_get`, `schema_plan`, `schema_apply`, generic InstantDB-style `query` and `transact`, plus `views_list`, `views_run`, `views_create`, `views_update`, and `views_delete`.
 
 ## Local setup
@@ -57,6 +58,52 @@ Point an OAuth-capable MCP client at:
 ```text
 https://projectpaper-hyperaide.vercel.app/mcp
 ```
+
+For a headless client, create an API key in **Settings → API keys** and send it
+as a bearer token:
+
+```http
+Authorization: Bearer pp_...
+```
+
+API keys do not expire and grant all four Projectpaper scopes. The plaintext
+key is shown once; revoke it from Settings if it is lost or no longer needed.
+For Codex CLI, keep the key in an environment variable instead of writing it
+directly to `config.toml`:
+
+```bash
+export PROJECTPAPER_API_KEY='pp_...'
+codex mcp add projectpaper \
+  --url https://projectpaper-hyperaide.vercel.app/mcp \
+  --bearer-token-env-var PROJECTPAPER_API_KEY
+```
+
+### Create an account and API key with curl
+
+The headless signup flow proves mailbox ownership with the same Instant magic
+codes as the web app. Request a code:
+
+```bash
+curl --fail-with-body --silent --show-error \
+  --request POST \
+  --header 'content-type: application/json' \
+  --data '{"email":"you@example.com"}' \
+  https://projectpaper-hyperaide.vercel.app/api/auth/api-key/request
+```
+
+After the code arrives by email, exchange it for an API key:
+
+```bash
+curl --fail-with-body --silent --show-error \
+  --request POST \
+  --header 'content-type: application/json' \
+  --data '{"email":"you@example.com","code":"123456","name":"My CLI"}' \
+  https://projectpaper-hyperaide.vercel.app/api/auth/api-key/exchange
+```
+
+The exchange creates the Projectpaper account and private data app when needed,
+then returns the plaintext `pp_` key once. It never returns the Instant refresh
+token. Save the key immediately and revoke it later from Settings if needed.
 
 The protected-resource and authorization-server metadata are exposed below `/.well-known/`. Public clients register at `/oauth/register`, request consent at `/oauth/authorize`, exchange or refresh at `/oauth/token`, and revoke at `/oauth/revoke`.
 
