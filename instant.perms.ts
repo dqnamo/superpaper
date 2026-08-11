@@ -17,6 +17,7 @@ const rules = {
   },
   dataApps: deny,
   schemaPlans: deny,
+  apiKeys: deny,
   oauthClients: deny,
   oauthCodes: deny,
   oauthCodeUses: deny,

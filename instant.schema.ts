@@ -24,6 +24,14 @@ const schema = i.schema({
       appliedAt: i.date().optional(),
       createdAt: i.date().indexed(),
     }),
+    apiKeys: i.entity({
+      userId: i.string().indexed(),
+      name: i.string(),
+      keyHash: i.string().unique().indexed(),
+      hint: i.string(),
+      createdAt: i.date().indexed(),
+      revokedAt: i.date().optional(),
+    }),
     oauthClients: i.entity({
       clientId: i.string().unique().indexed(),
       clientName: i.string().optional(),
