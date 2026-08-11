@@ -1,20 +1,27 @@
 import "server-only";
 import { type AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { dataQueryInputSchema, dataTransactInputSchema } from "@/lib/data/spec";
 import { requireScope } from "@/lib/oauth/token-state";
 import { parseSchemaSpec, renameSpecSchema } from "@/lib/schema/spec";
 import {
-  createRecord,
-  deleteRecord,
-  linkRecords,
-  listRecords,
-  updateRecord,
-} from "./record-service";
+  viewCreateSchema,
+  viewSlugSchema,
+  viewUpdateSchema,
+} from "@/lib/views/spec";
+import { queryData, transactData } from "./data-service";
 import {
   applySchemaPlan,
   createSchemaPlan,
   getLiveSchema,
 } from "./schema-service";
+import {
+  createView,
+  deleteView,
+  listViews,
+  runView,
+  updateView,
+} from "./view-service";
 
 function identity(auth: AuthInfo | undefined): string {
   const userId = auth?.extra?.userId;
@@ -32,26 +39,6 @@ function result(value: unknown) {
     content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   };
 }
-
-const filters = z
-  .array(
-    z.object({
-      field: z.string(),
-      operator: z.enum(["eq", "not", "like", "gt", "gte", "lt", "lte", "in"]),
-      value: z.unknown(),
-    }),
-  )
-  .optional();
-
-const recordLinkInput = z.object({
-  entity: z.string(),
-  id: z.string().uuid(),
-  label: z.string(),
-  targetIds: z.union([
-    z.string().uuid(),
-    z.array(z.string().uuid()).min(1).max(100),
-  ]),
-});
 
 export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
   const server = new McpServer(
@@ -114,122 +101,115 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
   );
 
   server.registerTool(
-    "records_list",
+    "query",
     {
-      title: "List records",
+      title: "Query data",
       description:
-        "List up to 100 records from an entity, with validated filters and indexed sorting.",
+        "Run a validated InstantQL query over up to five entities. Call schema_get first when you do not know the entity fields or relationship labels. Supports nested relationships, field selection, filters, indexed sorting, and top-level pagination; returns results under data.",
+      inputSchema: dataQueryInputSchema,
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query }) => {
+      scope(auth, "data:read");
+      return result(await queryData(identity(auth), query));
+    },
+  );
+
+  server.registerTool(
+    "transact",
+    {
+      title: "Transact data",
+      description:
+        "Atomically create, update, merge JSON fields, link, unlink, or delete records using operations validated against the live schema. A create may declare ref: 'name'; any later id or targetIds can use '@name'. Deletes require confirm: true unless dryRun is true.",
+      inputSchema: dataTransactInputSchema,
+      annotations: { destructiveHint: true },
+    },
+    async (input) => {
+      scope(auth, "data:write");
+      return result(await transactData(identity(auth), input));
+    },
+  );
+
+  server.registerTool(
+    "views_list",
+    {
+      title: "List saved views",
+      description:
+        "List every saved view with its entity, filters, sort, and column selection.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      scope(auth, "data:read");
+      return result({ views: await listViews(identity(auth)) });
+    },
+  );
+
+  server.registerTool(
+    "views_run",
+    {
+      title: "Run a saved view",
+      description:
+        "Run a saved view by slug and return its records. Filters and sort are re-validated against the live schema first.",
       inputSchema: z.object({
-        entity: z.string(),
+        slug: viewSlugSchema,
         limit: z.number().int().min(1).max(100).optional(),
         offset: z.number().int().min(0).optional(),
-        sort: z
-          .object({ field: z.string(), direction: z.enum(["asc", "desc"]) })
-          .optional(),
-        filters,
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ entity, limit, offset, sort, filters: where }) => {
+    async ({ slug, limit, offset }) => {
       scope(auth, "data:read");
-      return result(
-        await listRecords(identity(auth), entity, {
-          limit,
-          offset,
-          sort,
-          filters: where,
-        }),
-      );
+      return result(await runView(identity(auth), slug, { limit, offset }));
     },
   );
 
   server.registerTool(
-    "records_create",
+    "views_create",
     {
-      title: "Create record",
+      title: "Create a saved view",
       description:
-        "Create a record after validating all fields against the live schema.",
+        "Save a named query over one entity. The entity, filters, sort, and columns are validated against the live schema, and the slug is derived from the name when omitted.",
+      inputSchema: viewCreateSchema,
+    },
+    async (input) => {
+      scope(auth, "data:write");
+      return result({ view: await createView(identity(auth), input) });
+    },
+  );
+
+  server.registerTool(
+    "views_update",
+    {
+      title: "Update a saved view",
+      description:
+        "Update a saved view by slug. Omitted fields are left unchanged; pass null to clear an optional field.",
       inputSchema: z.object({
-        entity: z.string(),
-        data: z.record(z.string(), z.unknown()),
+        slug: viewSlugSchema,
+        patch: viewUpdateSchema,
       }),
     },
-    async ({ entity, data }) => {
+    async ({ slug, patch }) => {
       scope(auth, "data:write");
-      return result(await createRecord(identity(auth), entity, data));
+      return result({ view: await updateView(identity(auth), slug, patch) });
     },
   );
 
   server.registerTool(
-    "records_update",
+    "views_delete",
     {
-      title: "Update record",
+      title: "Delete a saved view",
       description:
-        "Update a record after validating the changed fields against the live schema.",
+        "Delete a saved view. Records are never touched. The caller must explicitly pass confirm: true.",
       inputSchema: z.object({
-        entity: z.string(),
-        id: z.string().uuid(),
-        data: z.record(z.string(), z.unknown()),
-      }),
-    },
-    async ({ entity, id, data }) => {
-      scope(auth, "data:write");
-      return result(await updateRecord(identity(auth), entity, id, data));
-    },
-  );
-
-  server.registerTool(
-    "records_delete",
-    {
-      title: "Delete record",
-      description:
-        "Delete a record. The caller must explicitly pass confirm: true.",
-      inputSchema: z.object({
-        entity: z.string(),
-        id: z.string().uuid(),
+        slug: viewSlugSchema,
         confirm: z.literal(true),
       }),
       annotations: { destructiveHint: true },
     },
-    async ({ entity, id }) => {
+    async ({ slug }) => {
       scope(auth, "data:write");
-      return result(await deleteRecord(identity(auth), entity, id));
-    },
-  );
-
-  server.registerTool(
-    "records_link",
-    {
-      title: "Link records",
-      description:
-        "Link a record to one or more target records using a relationship label from the live schema.",
-      inputSchema: recordLinkInput,
-    },
-    async ({ entity, id, label, targetIds }) => {
-      scope(auth, "data:write");
-      const userId = identity(auth);
-      const schema = await getLiveSchema(userId);
-      return result(
-        await linkRecords(userId, schema, entity, id, label, targetIds),
-      );
-    },
-  );
-
-  server.registerTool(
-    "records_unlink",
-    {
-      title: "Unlink records",
-      description:
-        "Remove a relationship between a record and one or more target records without deleting either record.",
-      inputSchema: recordLinkInput,
-    },
-    async ({ entity, id, label, targetIds }) => {
-      scope(auth, "data:write");
-      const userId = identity(auth);
-      const schema = await getLiveSchema(userId);
-      return result(
-        await linkRecords(userId, schema, entity, id, label, targetIds, true),
-      );
+      return result(await deleteView(identity(auth), slug));
     },
   );
 

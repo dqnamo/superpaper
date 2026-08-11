@@ -4,6 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DATA_APP_PERMISSIONS } from "../../lib/instant/data-permissions";
 import { schemaSpecToInstant } from "../../lib/schema/compiler";
 import { STARTER_SCHEMA } from "../../lib/schema/starter";
+import {
+  queryDataWithDb,
+  transactDataWithDb,
+} from "../../lib/server/data-service";
 
 describe("disposable Instant data apps", () => {
   const platform = new PlatformApi();
@@ -47,6 +51,97 @@ describe("disposable Instant data apps", () => {
     );
     await firstDb.transact(firstDb.tx.notes[noteId].delete());
     expect((await firstDb.query({ notes: {} })).notes).toHaveLength(0);
+  });
+
+  it("runs the generic query and atomic transaction contracts end to end", async () => {
+    const db = init({
+      appId: first.id,
+      adminToken: first.adminToken,
+      useDateObjects: true,
+    });
+    const now = new Date().toISOString();
+    const written = await transactDataWithDb(STARTER_SCHEMA, db, {
+      operations: [
+        {
+          action: "create",
+          entity: "notes",
+          ref: "note",
+          data: { title: "Generic contract", createdAt: now, updatedAt: now },
+        },
+        {
+          action: "create",
+          entity: "tags",
+          ref: "tag",
+          data: { name: `contract-${Date.now()}`, createdAt: now },
+        },
+        {
+          action: "link",
+          entity: "notes",
+          id: "@note",
+          label: "tags",
+          targetIds: "@tag",
+        },
+      ],
+    });
+
+    expect(written.committed).toBe(true);
+    const queried = await queryDataWithDb(STARTER_SCHEMA, db, {
+      notes: {
+        $: {
+          where: { id: written.refs.note },
+          fields: ["title"],
+          limit: 1,
+        },
+        tags: { $: { fields: ["name"] } },
+      },
+    });
+    const notes = queried.data.notes as {
+      id: string;
+      title: string;
+      tags: unknown[];
+    }[];
+    expect(notes).toMatchObject([
+      { id: written.refs.note, title: "Generic contract" },
+    ]);
+    expect(notes[0].tags).toHaveLength(1);
+
+    await transactDataWithDb(STARTER_SCHEMA, db, {
+      operations: [
+        {
+          action: "update",
+          entity: "notes",
+          id: written.refs.note,
+          data: { body: "updated atomically" },
+        },
+        {
+          action: "unlink",
+          entity: "notes",
+          id: written.refs.note,
+          label: "tags",
+          targetIds: written.refs.tag,
+        },
+      ],
+    });
+    const updated = await queryDataWithDb(STARTER_SCHEMA, db, {
+      notes: {
+        $: { where: { id: written.refs.note }, limit: 1 },
+        tags: {},
+      },
+    });
+    const updatedNotes = updated.data.notes as {
+      body: string;
+      tags: unknown[];
+    }[];
+    expect(updatedNotes[0].body).toBe("updated atomically");
+    expect(updatedNotes[0].tags).toHaveLength(0);
+
+    await transactDataWithDb(STARTER_SCHEMA, db, {
+      operations: [
+        { action: "delete", entity: "notes", id: written.refs.note },
+        { action: "delete", entity: "tags", id: written.refs.tag },
+      ],
+      confirm: true,
+    });
   });
 
   it("plans and pushes an additive schema change with an app-scoped admin token", async () => {

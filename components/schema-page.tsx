@@ -2,6 +2,7 @@
 
 import { PlusIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
+import { apiRequest } from "@/lib/api-client";
 import type {
   FieldSpec,
   LinkSideSpec,
@@ -10,7 +11,6 @@ import type {
   SchemaSpec,
 } from "@/lib/schema/spec";
 import { FIELD_TYPES } from "@/lib/schema/spec";
-import { apiRequest } from "./app-root";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Field } from "./ui/field";

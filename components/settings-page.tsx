@@ -8,8 +8,8 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { apiRequest } from "@/lib/api-client";
 import { instant } from "@/lib/instant/client";
-import { apiRequest } from "./app-root";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 import { Badge, Spinner } from "./ui/status";

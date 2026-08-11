@@ -5,36 +5,37 @@ import {
   DatabaseIcon,
   ListIcon,
   PlugsConnectedIcon,
+  PlusIcon,
   SignOutIcon,
+  SlidersHorizontalIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { type ReactNode, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import { instant } from "@/lib/instant/client";
-import type { DataClient } from "@/lib/instant/data-client";
-import type { SchemaSpec } from "@/lib/schema/spec";
-import type { AppRoute } from "./app-root";
-import { EntityPage } from "./entity-page";
-import { SchemaPage } from "./schema-page";
-import { SettingsPage } from "./settings-page";
-
-type User = { id: string; email?: string | null; refresh_token: string };
+import { useViews } from "@/lib/views/client";
+import { ViewDialog } from "./view-dialog";
+import { useWorkspace } from "./workspace-provider";
 
 function NavLink({
   href,
   active,
   icon,
+  onNavigate,
   children,
 }: {
   href: string;
   active: boolean;
   icon: React.ReactNode;
+  onNavigate?: () => void;
   children: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
+      onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm text-grayscale-10 outline-none focus-visible:ring-2 focus-visible:ring-accent-8",
@@ -43,34 +44,63 @@ function NavLink({
       )}
     >
       {icon}
-      {children}
+      <span className="min-w-0 truncate">{children}</span>
     </Link>
   );
 }
 
-export function AppShell({
-  user,
-  schema,
-  dataClient,
-  onSchemaChange,
-  route,
+function SectionLabel({
+  children,
+  action,
+  className,
 }: {
-  user: User;
-  schema: SchemaSpec;
-  dataClient: DataClient;
-  onSchemaChange: (schema: SchemaSpec) => void;
-  route: AppRoute;
+  children: ReactNode;
+  action?: ReactNode;
+  className?: string;
 }) {
+  return (
+    <div className={cn("mb-1 flex items-center gap-1 pl-2.5 pr-1", className)}>
+      <p className="flex-1 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">
+        {children}
+      </p>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * Persistent workspace chrome.
+ *
+ * Rendered by the workspace layout, so it stays mounted across navigation and
+ * pages render into `children`. Routing lives in the App Router; this only
+ * highlights the active link.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { user, schema, dataClient } = useWorkspace();
+  const { views } = useViews(dataClient);
+  const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const selectedEntity =
-    route.kind === "entity"
-      ? route.entity
-      : route.kind === "schema" || route.kind === "settings"
-        ? undefined
-        : schema.entities[0]?.name;
-  const entity =
-    schema.entities.find((candidate) => candidate.name === selectedEntity) ??
-    schema.entities[0];
+  const [creatingView, setCreatingView] = useState(false);
+
+  const entityHref = (name: string) => `/entities/${encodeURIComponent(name)}`;
+  const viewHref = (slug: string) => `/views/${encodeURIComponent(slug)}`;
+  const activeEntity = pathname.startsWith("/entities/")
+    ? decodeURIComponent(pathname.slice("/entities/".length))
+    : undefined;
+  const activeViewSlug = pathname.startsWith("/views/")
+    ? decodeURIComponent(pathname.slice("/views/".length))
+    : undefined;
+  const activeView = views.find((view) => view.slug === activeViewSlug);
+  const mobileTitle =
+    activeView?.name ??
+    activeEntity ??
+    (pathname === "/schema"
+      ? "schema"
+      : pathname === "/settings"
+        ? "settings"
+        : "Projectpaper");
+
+  const closeDrawer = () => setDrawerOpen(false);
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -85,41 +115,76 @@ export function AppShell({
           type="button"
           className="ml-auto rounded-md p-1 text-grayscale-9 hover:bg-grayscale-3 md:hidden"
           aria-label="Close navigation"
-          onClick={() => setDrawerOpen(false)}
+          onClick={closeDrawer}
         >
           <XIcon size={18} />
         </button>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 py-3">
-        <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">
-          Build
-        </p>
+        <SectionLabel>Build</SectionLabel>
         <NavLink
           href="/schema"
-          active={route.kind === "schema"}
+          active={pathname === "/schema"}
           icon={<BracketsCurlyIcon size={16} />}
+          onNavigate={closeDrawer}
         >
           Schema
         </NavLink>
-        <p className="mb-1 mt-6 px-2.5 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">
-          Entities
-        </p>
+        <SectionLabel className="mt-6">Entities</SectionLabel>
         {schema.entities.map((item) => (
           <NavLink
             key={item.name}
-            href={`/entities/${item.name}`}
-            active={route.kind === "entity" && entity?.name === item.name}
+            href={entityHref(item.name)}
+            active={activeEntity === item.name}
             icon={<DatabaseIcon size={16} />}
+            onNavigate={closeDrawer}
           >
             <span className="capitalize">{item.name}</span>
           </NavLink>
         ))}
+        <SectionLabel
+          className="mt-6"
+          action={
+            <button
+              type="button"
+              aria-label="New view"
+              title="New view"
+              onClick={() => {
+                closeDrawer();
+                setCreatingView(true);
+              }}
+              className="rounded-md p-1 text-grayscale-9 outline-none hover:bg-grayscale-3 hover:text-grayscale-12 focus-visible:ring-2 focus-visible:ring-accent-8"
+            >
+              <PlusIcon size={14} />
+            </button>
+          }
+        >
+          Views
+        </SectionLabel>
+        {views.length === 0 ? (
+          <p className="px-2.5 py-1 text-xs text-grayscale-9">
+            Save a filtered query as a view.
+          </p>
+        ) : (
+          views.map((view) => (
+            <NavLink
+              key={view.id}
+              href={viewHref(view.slug)}
+              active={activeViewSlug === view.slug}
+              icon={<SlidersHorizontalIcon size={16} />}
+              onNavigate={closeDrawer}
+            >
+              {view.name}
+            </NavLink>
+          ))
+        )}
       </nav>
       <div className="border-t border-grayscale-4 p-2">
         <NavLink
           href="/settings"
-          active={route.kind === "settings"}
+          active={pathname === "/settings"}
           icon={<PlugsConnectedIcon size={16} />}
+          onNavigate={closeDrawer}
         >
           MCP & account
         </NavLink>
@@ -158,7 +223,7 @@ export function AppShell({
             type="button"
             aria-label="Close navigation"
             className="absolute inset-0 bg-black/30"
-            onClick={() => setDrawerOpen(false)}
+            onClick={closeDrawer}
           />
           <aside className="relative h-full w-[min(82vw,280px)] border-r border-grayscale-4 bg-grayscale-2">
             {sidebar}
@@ -175,29 +240,22 @@ export function AppShell({
           >
             <ListIcon size={19} />
           </button>
-          <span className="ml-3 text-sm font-semibold capitalize">
-            {route.kind === "entity" ? entity?.name : route.kind}
+          <span className="ml-3 truncate text-sm font-semibold capitalize">
+            {mobileTitle}
           </span>
         </header>
-        <main className="min-w-0">
-          {route.kind === "schema" && (
-            <SchemaPage
-              schema={schema}
-              refreshToken={user.refresh_token}
-              onSchemaChange={onSchemaChange}
-            />
-          )}
-          {route.kind === "settings" && <SettingsPage user={user} />}
-          {route.kind === "entity" && entity && (
-            <EntityPage
-              key={entity.name}
-              entity={entity}
-              schema={schema}
-              dataClient={dataClient}
-            />
-          )}
-        </main>
+        <main className="min-w-0">{children}</main>
       </div>
+      {creatingView && (
+        <ViewDialog
+          open
+          schema={schema}
+          dataClient={dataClient}
+          existingViews={views}
+          defaultEntity={activeEntity ?? schema.entities[0]?.name}
+          onClose={() => setCreatingView(false)}
+        />
+      )}
     </div>
   );
 }

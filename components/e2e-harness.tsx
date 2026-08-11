@@ -5,8 +5,17 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createDataClient, type DataClient } from "@/lib/instant/data-client";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
+import { VIEWS_ENTITY } from "@/lib/views/spec";
 import { AppShell } from "./app-shell";
 import { type AuthActions, AuthScreen } from "./auth-screen";
+import { EntityPage } from "./entity-page";
+import { SchemaPage } from "./schema-page";
+import { SettingsPage } from "./settings-page";
+import { ViewPage } from "./view-page";
+import {
+  type WorkspaceSession,
+  WorkspaceSessionProvider,
+} from "./workspace-provider";
 
 const mockAuth: AuthActions = {
   sendMagicCode: async () => {},
@@ -46,6 +55,38 @@ function linkedRecordsFixture(): Record<string, FakeRecord[]> {
       },
     ],
     tags: [],
+  };
+}
+
+const savedViewId = "33333333-3333-4333-8333-333333333333";
+
+function savedViewFixture(): Record<string, FakeRecord[]> {
+  return {
+    [VIEWS_ENTITY]: [
+      {
+        id: savedViewId,
+        name: "Open tasks",
+        slug: "open-tasks",
+        entity: "tasks",
+        description: "Everything still to do",
+        filters: [{ field: "status", operator: "eq", value: "todo" }],
+        columns: ["title", "status"],
+      },
+    ],
+    tasks: [
+      {
+        id: "44444444-4444-4444-8444-444444444444",
+        title: "Still open",
+        status: "todo",
+        tags: [],
+      },
+      {
+        id: "55555555-5555-4555-8555-555555555555",
+        title: "Already finished",
+        status: "done",
+        tags: [],
+      },
+    ],
   };
 }
 
@@ -260,20 +301,26 @@ export function E2EHarness({
   refreshToken,
   probeTitle = "Browser local-first probe",
   seedRelations = false,
+  viewSlug = "open-tasks",
 }: {
-  view: "auth" | "schema" | "entity" | "settings" | "client";
+  view: "auth" | "schema" | "entity" | "settings" | "client" | "view";
   entity?: string;
   queryError?: boolean;
   appId?: string;
   refreshToken?: string;
   probeTitle?: string;
   seedRelations?: boolean;
+  viewSlug?: string;
 }) {
   const [schema, setSchema] = useState<SchemaSpec>(() =>
     structuredClone(STARTER_SCHEMA),
   );
   const records = useRef<Record<string, FakeRecord[]>>(
-    seedRelations ? linkedRecordsFixture() : {},
+    view === "view"
+      ? savedViewFixture()
+      : seedRelations
+        ? linkedRecordsFixture()
+        : {},
   );
   const [, refresh] = useReducer((value) => value + 1, 0);
   const dataClient = useMemo(
@@ -294,17 +341,41 @@ export function E2EHarness({
   }
   if (view === "auth") return <AuthScreen auth={mockAuth} />;
 
+  const session: WorkspaceSession = {
+    user: {
+      id: "e2e-user",
+      email: "test@projectpaper.dev",
+      refresh_token: "e2e-refresh-token",
+    },
+    schema,
+    dataClient,
+    setSchema,
+  };
+  const entitySpec =
+    schema.entities.find((candidate) => candidate.name === entity) ??
+    schema.entities[0];
+
   return (
-    <AppShell
-      user={{
-        id: "e2e-user",
-        email: "test@projectpaper.dev",
-        refresh_token: "e2e-refresh-token",
-      }}
-      schema={schema}
-      dataClient={dataClient}
-      onSchemaChange={setSchema}
-      route={view === "entity" ? { kind: "entity", entity } : { kind: view }}
-    />
+    <WorkspaceSessionProvider value={session}>
+      <AppShell>
+        {view === "schema" && (
+          <SchemaPage
+            schema={schema}
+            refreshToken={session.user.refresh_token}
+            onSchemaChange={setSchema}
+          />
+        )}
+        {view === "settings" && <SettingsPage user={session.user} />}
+        {view === "entity" && entitySpec && (
+          <EntityPage
+            key={entitySpec.name}
+            entity={entitySpec}
+            schema={schema}
+            dataClient={dataClient}
+          />
+        )}
+        {view === "view" && <ViewPage slug={viewSlug} />}
+      </AppShell>
+    </WorkspaceSessionProvider>
   );
 }

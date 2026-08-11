@@ -4,7 +4,12 @@ import {
   i,
 } from "@instantdb/platform";
 import type { SchemaSpec } from "./spec";
-import { normalizeSchemaSpec, parseSchemaSpec } from "./spec";
+import {
+  isSystemEntity,
+  normalizeSchemaSpec,
+  parseSchemaSpec,
+  VIEWS_ENTITY,
+} from "./spec";
 
 type AttributeBuilder = any;
 
@@ -25,9 +30,41 @@ function fieldBuilder(
   }
 }
 
+/**
+ * Saved views live beside the user's own data. The entity is built here rather
+ * than carried in `SchemaSpec` because its name is deliberately unspellable by
+ * `parseSchemaSpec`. Every push runs with `overwrite: true`, so it has to be
+ * re-declared on each compile or Instant would drop the user's saved views on
+ * the next schema change.
+ */
+function viewsEntity() {
+  return i.entity({
+    name: i.string(),
+    slug: i.string().unique().indexed(),
+    entity: i.string().indexed(),
+    description: i.string().optional(),
+    filters: i.any().optional(),
+    sort: i.any().optional(),
+    limit: i.number().optional(),
+    columns: i.any().optional(),
+    createdAt: i.date().indexed(),
+    updatedAt: i.date().indexed(),
+  });
+}
+
+/**
+ * The views entity on its own, for an additive push that backfills data apps
+ * provisioned before saved views existed.
+ */
+export function viewsOnlySchema() {
+  return i.schema({ entities: { [VIEWS_ENTITY]: viewsEntity() }, links: {} });
+}
+
 export function schemaSpecToInstant(schemaInput: SchemaSpec) {
   const schema = parseSchemaSpec(schemaInput);
-  const entities: Record<string, ReturnType<typeof i.entity>> = {};
+  const entities: Record<string, ReturnType<typeof i.entity>> = {
+    [VIEWS_ENTITY]: viewsEntity(),
+  };
 
   for (const entity of schema.entities) {
     const fields: Record<string, AttributeBuilder> = {};
@@ -98,7 +135,7 @@ export function instantApiSchemaToSpec(
   apiSchema: InstantAPIPlatformSchema,
 ): SchemaSpec {
   const entities = Object.entries(apiSchema.blobs)
-    .filter(([name]) => !name.startsWith("$"))
+    .filter(([name]) => !isSystemEntity(name))
     .map(([name, attributes]) => ({
       name,
       fields: Object.entries(attributes)
@@ -119,7 +156,7 @@ export function instantApiSchemaToSpec(
     const attr = raw as unknown as Record<string, unknown>;
     const forward = attr["forward-identity"] as [string, string, string];
     const reverse = attr["reverse-identity"] as [string, string, string];
-    if (forward[1].startsWith("$") || reverse[1].startsWith("$")) return [];
+    if (isSystemEntity(forward[1]) || isSystemEntity(reverse[1])) return [];
     const cardinality: "one" | "many" =
       attr.cardinality === "one" ? "one" : "many";
     const reverseCardinality: "one" | "many" =
@@ -185,7 +222,7 @@ type RuntimeSchema = {
 export function instantSchemaToSpec(input: unknown): SchemaSpec {
   const schema = input as RuntimeSchema;
   const entities = Object.entries(schema.entities)
-    .filter(([name]) => !name.startsWith("$"))
+    .filter(([name]) => !isSystemEntity(name))
     .map(([name, entity]) => ({
       name,
       fields: Object.entries(entity.attrs).map(([fieldName, attr]) => {
@@ -211,8 +248,8 @@ export function instantSchemaToSpec(input: unknown): SchemaSpec {
     .filter(
       ([name, link]) =>
         !name.startsWith("$") &&
-        !link.forward.on.startsWith("$") &&
-        !link.reverse.on.startsWith("$"),
+        !isSystemEntity(link.forward.on) &&
+        !isSystemEntity(link.reverse.on),
     )
     .map(([name, link]) => ({
       name,

@@ -38,12 +38,13 @@ try {
     "schema_get",
     "schema_plan",
     "schema_apply",
-    "records_list",
-    "records_create",
-    "records_update",
-    "records_delete",
-    "records_link",
-    "records_unlink",
+    "query",
+    "transact",
+    "views_list",
+    "views_run",
+    "views_create",
+    "views_update",
+    "views_delete",
   ];
   const toolNames = new Set(tools.map((tool) => tool.name));
   for (const name of expectedTools) {
@@ -83,59 +84,78 @@ try {
   const title = `MCP smoke ${now}`;
   const created = readJson(
     await client.callTool({
-      name: "records_create",
+      name: "transact",
       arguments: {
-        entity: "notes",
-        data: {
-          title,
-          body: "created",
-          createdAt: now,
-          updatedAt: now,
-          [temporaryField]: "verified",
-        },
+        operations: [
+          {
+            action: "create",
+            entity: "notes",
+            ref: "smokeNote",
+            data: {
+              title,
+              body: "created",
+              createdAt: now,
+              updatedAt: now,
+              [temporaryField]: "verified",
+            },
+          },
+        ],
       },
     }),
   );
-  createdRecordId = created.id;
+  createdRecordId = created.refs.smokeNote;
 
   await client.callTool({
-    name: "records_update",
+    name: "transact",
     arguments: {
-      entity: "notes",
-      id: createdRecordId,
-      data: { body: "updated", updatedAt: new Date().toISOString() },
+      operations: [
+        {
+          action: "update",
+          entity: "notes",
+          id: createdRecordId,
+          data: { body: "updated", updatedAt: new Date().toISOString() },
+        },
+      ],
     },
   });
 
   const listed = readJson(
     await client.callTool({
-      name: "records_list",
+      name: "query",
       arguments: {
-        entity: "notes",
-        limit: 50,
-        filters: [{ field: "title", operator: "eq", value: title }],
+        query: {
+          notes: { $: { where: { title }, limit: 50 } },
+        },
       },
     }),
   );
-  if (!listed.records.some((record) => record.id === createdRecordId)) {
-    throw new Error("Created record was not returned by records_list.");
+  if (!listed.data.notes.some((record) => record.id === createdRecordId)) {
+    throw new Error("Created record was not returned by query.");
   }
 
   await client.callTool({
-    name: "records_delete",
-    arguments: { entity: "notes", id: createdRecordId, confirm: true },
+    name: "transact",
+    arguments: {
+      operations: [{ action: "delete", entity: "notes", id: createdRecordId }],
+      confirm: true,
+    },
   });
   createdRecordId = undefined;
 
   console.log(
-    `Projectpaper MCP smoke passed: ${expectedTools.length} tools, schema migration, and record CRUD.`,
+    `Projectpaper MCP smoke passed: ${expectedTools.length} tools, schema migration, query, and atomic transactions.`,
   );
 } finally {
   if (createdRecordId) {
     await client
       .callTool({
-        name: "records_delete",
-        arguments: { entity: "notes", id: createdRecordId, confirm: true },
+        name: "transact",
+        arguments: {
+          operations: [
+            { action: "delete", entity: "notes", id: createdRecordId },
+          ],
+          confirm: true,
+        },
       })
       .catch(() => undefined);
   }
