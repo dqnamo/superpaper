@@ -1,6 +1,7 @@
 import "server-only";
 import { type AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { dataQueryInputSchema, dataTransactInputSchema } from "@/lib/data/spec";
 import { requireScope } from "@/lib/oauth/token-state";
 import { parseSchemaSpec, renameSpecSchema } from "@/lib/schema/spec";
 import {
@@ -8,13 +9,7 @@ import {
   viewSlugSchema,
   viewUpdateSchema,
 } from "@/lib/views/spec";
-import {
-  createRecord,
-  deleteRecord,
-  linkRecords,
-  listRecords,
-  updateRecord,
-} from "./record-service";
+import { queryData, transactData } from "./data-service";
 import {
   applySchemaPlan,
   createSchemaPlan,
@@ -44,26 +39,6 @@ function result(value: unknown) {
     content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   };
 }
-
-const filters = z
-  .array(
-    z.object({
-      field: z.string(),
-      operator: z.enum(["eq", "not", "like", "gt", "gte", "lt", "lte", "in"]),
-      value: z.unknown(),
-    }),
-  )
-  .optional();
-
-const recordLinkInput = z.object({
-  entity: z.string(),
-  id: z.string().uuid(),
-  label: z.string(),
-  targetIds: z.union([
-    z.string().uuid(),
-    z.array(z.string().uuid()).min(1).max(100),
-  ]),
-});
 
 export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
   const server = new McpServer(
@@ -126,104 +101,32 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
   );
 
   server.registerTool(
-    "records_list",
+    "query",
     {
-      title: "List records",
+      title: "Query data",
       description:
-        "List up to 100 records from an entity, with validated filters and indexed sorting.",
-      inputSchema: z.object({
-        entity: z.string(),
-        limit: z.number().int().min(1).max(100).optional(),
-        offset: z.number().int().min(0).optional(),
-        sort: z
-          .object({ field: z.string(), direction: z.enum(["asc", "desc"]) })
-          .optional(),
-        filters,
-      }),
+        "Run a validated InstantQL query over up to five entities. Call schema_get first when you do not know the entity fields or relationship labels. Supports nested relationships, field selection, filters, indexed sorting, and top-level pagination; returns results under data.",
+      inputSchema: dataQueryInputSchema,
       annotations: { readOnlyHint: true },
     },
-    async ({ entity, limit, offset, sort, filters: where }) => {
+    async ({ query }) => {
       scope(auth, "data:read");
-      return result(
-        await listRecords(identity(auth), entity, {
-          limit,
-          offset,
-          sort,
-          filters: where,
-        }),
-      );
+      return result(await queryData(identity(auth), query));
     },
   );
 
   server.registerTool(
-    "records_create",
+    "transact",
     {
-      title: "Create record",
+      title: "Transact data",
       description:
-        "Create a record after validating all fields against the live schema.",
-      inputSchema: z.object({
-        entity: z.string(),
-        data: z.record(z.string(), z.unknown()),
-      }),
-    },
-    async ({ entity, data }) => {
-      scope(auth, "data:write");
-      return result(await createRecord(identity(auth), entity, data));
-    },
-  );
-
-  server.registerTool(
-    "records_update",
-    {
-      title: "Update record",
-      description:
-        "Update a record after validating the changed fields against the live schema.",
-      inputSchema: z.object({
-        entity: z.string(),
-        id: z.string().uuid(),
-        data: z.record(z.string(), z.unknown()),
-      }),
-    },
-    async ({ entity, id, data }) => {
-      scope(auth, "data:write");
-      return result(await updateRecord(identity(auth), entity, id, data));
-    },
-  );
-
-  server.registerTool(
-    "records_delete",
-    {
-      title: "Delete record",
-      description:
-        "Delete a record. The caller must explicitly pass confirm: true.",
-      inputSchema: z.object({
-        entity: z.string(),
-        id: z.string().uuid(),
-        confirm: z.literal(true),
-      }),
+        "Atomically create, update, merge JSON fields, link, unlink, or delete records using operations validated against the live schema. A create may declare ref: 'name'; any later id or targetIds can use '@name'. Deletes require confirm: true unless dryRun is true.",
+      inputSchema: dataTransactInputSchema,
       annotations: { destructiveHint: true },
     },
-    async ({ entity, id }) => {
+    async (input) => {
       scope(auth, "data:write");
-      return result(await deleteRecord(identity(auth), entity, id));
-    },
-  );
-
-  server.registerTool(
-    "records_link",
-    {
-      title: "Link records",
-      description:
-        "Link a record to one or more target records using a relationship label from the live schema.",
-      inputSchema: recordLinkInput,
-    },
-    async ({ entity, id, label, targetIds }) => {
-      scope(auth, "data:write");
-      const userId = identity(auth);
-      const schema = await getLiveSchema(userId);
-      return result(
-        await linkRecords(userId, schema, entity, id, label, targetIds),
-      );
+      return result(await transactData(identity(auth), input));
     },
   );
 
@@ -307,24 +210,6 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     async ({ slug }) => {
       scope(auth, "data:write");
       return result(await deleteView(identity(auth), slug));
-    },
-  );
-
-  server.registerTool(
-    "records_unlink",
-    {
-      title: "Unlink records",
-      description:
-        "Remove a relationship between a record and one or more target records without deleting either record.",
-      inputSchema: recordLinkInput,
-    },
-    async ({ entity, id, label, targetIds }) => {
-      scope(auth, "data:write");
-      const userId = identity(auth);
-      const schema = await getLiveSchema(userId);
-      return result(
-        await linkRecords(userId, schema, entity, id, label, targetIds, true),
-      );
     },
   );
 
