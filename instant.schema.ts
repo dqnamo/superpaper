@@ -7,6 +7,7 @@ const schema = i.schema({
       appId: i.string().unique().indexed().optional(),
       encryptedAdminToken: i.string().optional(),
       clientAccessVersion: i.number().optional(),
+      systemSchemaVersion: i.number().optional(),
       status: i.string().indexed(),
       error: i.string().optional(),
       createdAt: i.date().indexed(),

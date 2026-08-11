@@ -2,8 +2,8 @@
 
 import { CheckIcon, DatabaseIcon, LockKeyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { apiRequest } from "@/lib/api-client";
 import { instant } from "@/lib/instant/client";
-import { apiRequest } from "./app-root";
 import { AuthScreen } from "./auth-screen";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/status";

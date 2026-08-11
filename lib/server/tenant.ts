@@ -4,9 +4,10 @@ import {
   DATA_APP_PERMISSIONS,
   DATA_APP_PERMISSIONS_VERSION,
 } from "@/lib/instant/data-permissions";
-import { schemaSpecToInstant } from "@/lib/schema/compiler";
+import { schemaSpecToInstant, viewsOnlySchema } from "@/lib/schema/compiler";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
 import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
+import { VIEWS_SCHEMA_VERSION } from "@/lib/views/spec";
 import { controlDb, HttpError } from "./control";
 import { getServerEnv } from "./env";
 import { platformApi } from "./platform";
@@ -21,6 +22,7 @@ type DataAppRecord = {
   status: string;
   error?: string;
   clientAccessVersion?: number;
+  systemSchemaVersion?: number;
 };
 
 export type Tenant = {
@@ -53,13 +55,25 @@ async function provision(userId: string, email?: string): Promise<Tenant> {
   const existing = await findDataApp(userId);
   const ready = existing && resolvedTenant(existing);
   if (ready) {
+    const updates: Record<string, unknown> = {};
     if (existing.clientAccessVersion !== DATA_APP_PERMISSIONS_VERSION) {
       await platformApi().pushPerms(ready.appId, {
         perms: DATA_APP_PERMISSIONS,
       });
+      updates.clientAccessVersion = DATA_APP_PERMISSIONS_VERSION;
+    }
+    if (existing.systemSchemaVersion !== VIEWS_SCHEMA_VERSION) {
+      // Additive push: adds the saved-views entity to apps provisioned before
+      // views existed, without overwriting anything the user has built.
+      await platformApi().schemaPush(ready.appId, {
+        schema: viewsOnlySchema(),
+      });
+      updates.systemSchemaVersion = VIEWS_SCHEMA_VERSION;
+    }
+    if (Object.keys(updates).length > 0) {
       await controlDb().transact(
         controlDb().tx.dataApps[existing.id].update({
-          clientAccessVersion: DATA_APP_PERMISSIONS_VERSION,
+          ...updates,
           updatedAt: new Date(),
         }),
       );
@@ -108,6 +122,7 @@ async function provision(userId: string, email?: string): Promise<Tenant> {
         appId: app.id,
         encryptedAdminToken,
         clientAccessVersion: DATA_APP_PERMISSIONS_VERSION,
+        systemSchemaVersion: VIEWS_SCHEMA_VERSION,
         status: "ready",
         error: undefined,
         updatedAt: new Date(),
