@@ -7,12 +7,17 @@ import {
 import { schemaSpecToInstant, viewsOnlySchema } from "@/lib/schema/compiler";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
 import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
-import { VIEWS_SCHEMA_VERSION } from "@/lib/views/spec";
+import {
+  legacyViewQuery,
+  VIEWS_ENTITY,
+  VIEWS_SCHEMA_VERSION,
+} from "@/lib/views/spec";
 import { controlDb, HttpError } from "./control";
 import { getServerEnv } from "./env";
 import { platformApi } from "./platform";
 
 const tenantPromises = new Map<string, Promise<Tenant>>();
+const MAX_VIEWS = 500;
 
 type DataAppRecord = {
   id: string;
@@ -51,6 +56,29 @@ function resolvedTenant(record: DataAppRecord): Tenant | undefined {
   };
 }
 
+/** Idempotently convert v1 filter-builder rows after adding the query field. */
+async function migrateLegacyViews(tenant: Tenant): Promise<void> {
+  const db = init({
+    appId: tenant.appId,
+    adminToken: tenant.adminToken,
+    useDateObjects: true,
+  });
+  const result = await db.query({
+    [VIEWS_ENTITY]: { $: { limit: MAX_VIEWS } },
+  });
+  const rows =
+    (result as Record<string, Record<string, unknown>[]>)[VIEWS_ENTITY] ?? [];
+  const transactions = rows
+    .filter((row) => !row.query)
+    .map((row) =>
+      db.tx[VIEWS_ENTITY][String(row.id)].update({
+        query: legacyViewQuery(row),
+        updatedAt: new Date(),
+      }),
+    );
+  if (transactions.length > 0) await db.transact(transactions);
+}
+
 async function provision(userId: string, email?: string): Promise<Tenant> {
   const existing = await findDataApp(userId);
   const ready = existing && resolvedTenant(existing);
@@ -68,6 +96,7 @@ async function provision(userId: string, email?: string): Promise<Tenant> {
       await platformApi().schemaPush(ready.appId, {
         schema: viewsOnlySchema(),
       });
+      await migrateLegacyViews(ready);
       updates.systemSchemaVersion = VIEWS_SCHEMA_VERSION;
     }
     if (Object.keys(updates).length > 0) {
@@ -163,7 +192,9 @@ export async function resolveTenant(userId: string): Promise<Tenant> {
 }
 
 export async function tenantDb(userId: string) {
-  const tenant = await resolveTenant(userId);
+  // Every data access also applies pending additive system migrations. This
+  // covers long-lived MCP tokens whose owners have not reopened the web app.
+  const tenant = await ensureTenant(userId);
   return init({
     appId: tenant.appId,
     adminToken: tenant.adminToken,

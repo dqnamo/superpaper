@@ -1,33 +1,30 @@
 import { z } from "zod";
 import {
-  assertSortable,
+  combineClauses,
   type FilterSpec,
-  FilterValidationError,
-  filterClauses,
   filterListSchema,
   type SortSpec,
   sortSpecSchema,
 } from "@/lib/schema/filters";
-import { findEntity, type SchemaSpec, VIEWS_ENTITY } from "@/lib/schema/spec";
+import { type SchemaSpec, VIEWS_ENTITY } from "@/lib/schema/spec";
 
 export { VIEWS_ENTITY };
 
 export const VIEW_LIMIT_MAX = 100;
-export const VIEW_LIMIT_DEFAULT = 50;
 
 /** Bumped when the `_views` entity shape changes, to trigger a backfill push. */
-export const VIEWS_SCHEMA_VERSION = 1;
+export const VIEWS_SCHEMA_VERSION = 2;
+
+export type QueryTemplate = Record<string, unknown>;
+export type ViewParameters = Record<string, unknown>;
 
 export type ViewSpec = {
   id: string;
   name: string;
   slug: string;
-  entity: string;
   description?: string;
-  filters: FilterSpec[];
-  sort?: SortSpec;
-  limit?: number;
-  columns?: string[];
+  query: QueryTemplate;
+  parameters?: ViewParameters;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -43,30 +40,24 @@ export const viewSlugSchema = z
   .max(64)
   .regex(slugPattern, "Use lowercase letters, numbers, and hyphens.");
 
+const queryTemplateSchema = z.record(z.string(), z.unknown());
+const viewParametersSchema = z.record(z.string(), z.unknown());
+
 export const viewCreateSchema = z.object({
   name: z.string().min(1).max(80),
   slug: viewSlugSchema.optional(),
-  entity: z.string().min(1),
   description: z.string().max(280).optional(),
-  filters: filterListSchema.optional(),
-  sort: sortSpecSchema.optional(),
-  limit: z.number().int().min(1).max(VIEW_LIMIT_MAX).optional(),
-  columns: z.array(z.string()).max(50).optional(),
+  query: queryTemplateSchema,
+  parameters: viewParametersSchema.optional(),
 });
 
-/**
- * Update accepts `null` on optional fields to clear them; omitting a field
- * leaves it untouched.
- */
+/** Omitted fields are unchanged; `null` clears optional metadata. */
 export const viewUpdateSchema = z.object({
   name: z.string().min(1).max(80).optional(),
   slug: viewSlugSchema.optional(),
-  entity: z.string().min(1).optional(),
   description: z.string().max(280).nullable().optional(),
-  filters: filterListSchema.optional(),
-  sort: sortSpecSchema.nullable().optional(),
-  limit: z.number().int().min(1).max(VIEW_LIMIT_MAX).nullable().optional(),
-  columns: z.array(z.string()).max(50).nullable().optional(),
+  query: queryTemplateSchema.optional(),
+  parameters: viewParametersSchema.nullable().optional(),
 });
 
 export type ViewCreateInput = z.infer<typeof viewCreateSchema>;
@@ -87,48 +78,9 @@ export function slugify(name: string): string {
   return slug;
 }
 
-/**
- * Confirm every entity, field, filter, sort, and column in a view still
- * resolves against the live schema. Views outlive the schema they were built
- * against, so this runs on write *and* on read.
- */
-export function assertViewMatchesSchema(
-  schema: SchemaSpec,
-  view: Pick<ViewSpec, "entity"> &
-    Partial<Pick<ViewSpec, "filters" | "sort" | "columns">>,
-): void {
-  if (view.entity === VIEWS_ENTITY) {
-    throw new ViewValidationError("Views cannot target the views entity.");
-  }
-  let entity: ReturnType<typeof findEntity>;
-  try {
-    entity = findEntity(schema, view.entity);
-  } catch {
-    throw new ViewValidationError(`Unknown entity: ${view.entity}`);
-  }
-  try {
-    filterClauses(entity, view.filters ?? []);
-    if (view.sort) assertSortable(entity, view.sort);
-  } catch (error) {
-    if (error instanceof FilterValidationError) {
-      throw new ViewValidationError(error.message);
-    }
-    throw error;
-  }
-  const fields = new Set(entity.fields.map((field) => field.name));
-  for (const column of view.columns ?? []) {
-    if (!fields.has(column)) {
-      throw new ViewValidationError(`Unknown column: ${view.entity}.${column}`);
-    }
-  }
-}
-
-function optionalStringArray(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return;
-  const columns = value.filter(
-    (item): item is string => typeof item === "string",
-  );
-  return columns.length ? columns : undefined;
+function record(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  return value as Record<string, unknown>;
 }
 
 function isoDate(value: unknown): string | undefined {
@@ -137,29 +89,59 @@ function isoDate(value: unknown): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-/**
- * Convert a raw `_views` row into a `ViewSpec`. Rows are written by both the
- * browser and MCP, so nothing here trusts the stored shape.
- */
-export function parseViewRecord(record: Record<string, unknown>): ViewSpec {
-  const filters = filterListSchema.safeParse(record.filters ?? []);
-  const sort = sortSpecSchema.safeParse(record.sort);
-  return {
-    id: String(record.id),
-    name: typeof record.name === "string" ? record.name : "Untitled view",
-    slug: typeof record.slug === "string" ? record.slug : String(record.id),
-    entity: typeof record.entity === "string" ? record.entity : "",
-    description:
-      typeof record.description === "string" ? record.description : undefined,
-    filters: filters.success ? (filters.data as FilterSpec[]) : [],
-    sort: sort.success ? sort.data : undefined,
+/** Convert the legacy filter-builder fields into their equivalent query. */
+export function legacyViewQuery(
+  stored: Record<string, unknown>,
+): QueryTemplate {
+  const entity = typeof stored.entity === "string" ? stored.entity : "";
+  const parsedFilters = filterListSchema.safeParse(stored.filters ?? []);
+  const filters = parsedFilters.success
+    ? (parsedFilters.data as FilterSpec[])
+    : [];
+  const clauses = filters.map((filter) =>
+    filter.operator === "eq"
+      ? { [filter.field]: filter.value }
+      : { [filter.field]: { [`$${filter.operator}`]: filter.value } },
+  );
+  const parsedSort = sortSpecSchema.safeParse(stored.sort);
+  const sort = parsedSort.success ? (parsedSort.data as SortSpec) : undefined;
+  const options: Record<string, unknown> = {
     limit:
-      typeof record.limit === "number" && Number.isFinite(record.limit)
-        ? Math.max(1, Math.min(record.limit, VIEW_LIMIT_MAX))
-        : undefined,
-    columns: optionalStringArray(record.columns),
-    createdAt: isoDate(record.createdAt),
-    updatedAt: isoDate(record.updatedAt),
+      typeof stored.limit === "number" && Number.isFinite(stored.limit)
+        ? Math.max(1, Math.min(stored.limit, VIEW_LIMIT_MAX))
+        : 50,
+  };
+  const where = combineClauses(clauses);
+  if (where) options.where = where;
+  const columns = Array.isArray(stored.columns)
+    ? stored.columns.filter(
+        (column): column is string => typeof column === "string",
+      )
+    : [];
+  if (columns.length > 0) options.fields = ["id", ...new Set(columns)];
+  options.order = sort
+    ? { [sort.field]: sort.direction }
+    : { serverCreatedAt: "desc" };
+  return entity ? { [entity]: { $: options } } : {};
+}
+
+/**
+ * Convert a raw `_views` row into a `ViewSpec`. Legacy rows are converted in
+ * memory as a safety net until the schema-version migration backfills them.
+ */
+export function parseViewRecord(stored: Record<string, unknown>): ViewSpec {
+  const query = record(stored.query) ?? legacyViewQuery(stored);
+  const parameters = record(stored.parameters);
+  return {
+    id: String(stored.id),
+    name: typeof stored.name === "string" ? stored.name : "Untitled view",
+    slug: typeof stored.slug === "string" ? stored.slug : String(stored.id),
+    description:
+      typeof stored.description === "string" ? stored.description : undefined,
+    query,
+    parameters,
+    createdAt: isoDate(stored.createdAt),
+    updatedAt: isoDate(stored.updatedAt),
   };
 }
 
@@ -176,4 +158,24 @@ export function availableSlug(existing: ViewSpec[], name: string): string {
     slug = `${base}-${suffix}`;
   }
   return slug;
+}
+
+export function viewEntityName(
+  schema: SchemaSpec,
+  query: QueryTemplate,
+): string {
+  const names = Object.keys(query);
+  if (names.length !== 1) {
+    throw new ViewValidationError(
+      "A saved view query must contain exactly one top-level entity.",
+    );
+  }
+  const [name] = names;
+  if (
+    name === VIEWS_ENTITY ||
+    !schema.entities.some((item) => item.name === name)
+  ) {
+    throw new ViewValidationError(`Unknown entity: ${name}`);
+  }
+  return name;
 }

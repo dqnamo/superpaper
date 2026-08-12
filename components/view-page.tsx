@@ -4,6 +4,7 @@ import { NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteView, useViews } from "@/lib/views/client";
+import { browserTimezone, resolveViewQuery } from "@/lib/views/query-template";
 import type { ViewSpec } from "@/lib/views/spec";
 import { EntityPage } from "./entity-page";
 import { Button, ButtonLink } from "./ui/button";
@@ -62,15 +63,29 @@ function ResolvedView({ view }: { view: ViewSpec }) {
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState("");
+  let resolved: ReturnType<typeof resolveViewQuery>;
+  try {
+    resolved = resolveViewQuery(schema, view.query, view.parameters, {
+      timezone: browserTimezone(),
+    });
+  } catch (caught) {
+    return (
+      <Panel title="This view query is invalid">
+        {caught instanceof Error
+          ? caught.message
+          : "The query could not be resolved."}
+      </Panel>
+    );
+  }
   const entity = schema.entities.find(
-    (candidate) => candidate.name === view.entity,
+    (candidate) => candidate.name === resolved.entity,
   );
 
   if (!entity) {
     return (
       <Panel title="This view points at a missing entity">
-        <code>{view.entity}</code> is no longer in your schema. Edit the view or
-        recreate the entity to use it again.
+        <code>{resolved.entity}</code> is no longer in your schema. Edit the
+        view or recreate the entity to use it again.
       </Panel>
     );
   }
@@ -103,6 +118,7 @@ function ResolvedView({ view }: { view: ViewSpec }) {
         schema={schema}
         dataClient={dataClient}
         view={view}
+        viewQuery={resolved.query}
         viewActions={
           <>
             <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -141,8 +157,8 @@ function ResolvedView({ view }: { view: ViewSpec }) {
             <div className="p-5">
               <AlertDialog.Title>Delete this view?</AlertDialog.Title>
               <AlertDialog.Description className="mt-2">
-                This removes the saved query only. Every record in {view.entity}{" "}
-                is left untouched.
+                This removes the saved query only. Every record in{" "}
+                {resolved.entity} is left untouched.
               </AlertDialog.Description>
             </div>
             <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">

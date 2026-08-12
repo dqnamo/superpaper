@@ -67,10 +67,15 @@ function savedViewFixture(): Record<string, FakeRecord[]> {
         id: savedViewId,
         name: "Open tasks",
         slug: "open-tasks",
-        entity: "tasks",
         description: "Everything still to do",
-        filters: [{ field: "status", operator: "eq", value: "todo" }],
-        columns: ["title", "status"],
+        query: {
+          tasks: {
+            $: {
+              where: { status: "todo" },
+              fields: ["id", "title", "status"],
+            },
+          },
+        },
       },
     ],
     tasks: [

@@ -135,7 +135,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "List saved views",
       description:
-        "List every saved view with its entity, filters, sort, and column selection.",
+        "List every saved view with its parameterized InstantQL query.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -150,17 +150,20 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "Run a saved view",
       description:
-        "Run a saved view by slug and return its records. Filters and sort are re-validated against the live schema first.",
+        "Resolve and run a saved view by slug. Input parameters override the defaults stored on the view.",
       inputSchema: z.object({
         slug: viewSlugSchema,
-        limit: z.number().int().min(1).max(100).optional(),
-        offset: z.number().int().min(0).optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
+        timezone: z
+          .string()
+          .optional()
+          .describe("IANA timezone used for system.today parameters."),
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ slug, limit, offset }) => {
+    async ({ slug, params, timezone }) => {
       scope(auth, "data:read");
-      return result(await runView(identity(auth), slug, { limit, offset }));
+      return result(await runView(identity(auth), slug, { params, timezone }));
     },
   );
 
@@ -169,7 +172,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "Create a saved view",
       description:
-        "Save a named query over one entity. The entity, filters, sort, and columns are validated against the live schema, and the slug is derived from the name when omitted.",
+        "Save a parameterized InstantQL query over one entity. Use {$param: 'system.today.start'} or {$param: 'input.name'} as complete JSON values. Input defaults belong in parameters.",
       inputSchema: viewCreateSchema,
     },
     async (input) => {
@@ -183,7 +186,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "Update a saved view",
       description:
-        "Update a saved view by slug. Omitted fields are left unchanged; pass null to clear an optional field.",
+        "Update a saved view query or metadata. Omitted fields are unchanged; pass null to clear optional parameters or description.",
       inputSchema: z.object({
         slug: viewSlugSchema,
         patch: viewUpdateSchema,

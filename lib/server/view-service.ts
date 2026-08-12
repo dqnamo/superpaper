@@ -1,11 +1,10 @@
 import "server-only";
 import { id } from "@instantdb/admin";
+import { resolveViewQuery } from "@/lib/views/query-template";
 import {
-  assertViewMatchesSchema,
   parseViewRecord,
   slugify,
   sortViews,
-  VIEW_LIMIT_DEFAULT,
   VIEWS_ENTITY,
   type ViewSpec,
   ViewValidationError,
@@ -13,7 +12,7 @@ import {
   viewUpdateSchema,
 } from "@/lib/views/spec";
 import { HttpError } from "./control";
-import { listRecords } from "./record-service";
+import { normalizeDataQuery, queryDataWithDb } from "./data-service";
 import { getLiveSchema } from "./schema-service";
 import { tenantDb } from "./tenant";
 
@@ -82,7 +81,10 @@ export async function createView(
 ): Promise<ViewSpec> {
   const parsed = viewCreateSchema.parse(input);
   const schema = await getLiveSchema(userId);
-  asHttpError(() => assertViewMatchesSchema(schema, parsed));
+  asHttpError(() => {
+    const resolved = resolveViewQuery(schema, parsed.query, parsed.parameters);
+    normalizeDataQuery(schema, resolved.query);
+  });
 
   let slug: string;
   if (parsed.slug) {
@@ -104,12 +106,9 @@ export async function createView(
       withoutUndefined({
         name: parsed.name,
         slug,
-        entity: parsed.entity,
         description: parsed.description,
-        filters: parsed.filters ?? [],
-        sort: parsed.sort,
-        limit: parsed.limit,
-        columns: parsed.columns,
+        query: parsed.query,
+        parameters: parsed.parameters,
         createdAt: now,
         updatedAt: now,
       }),
@@ -127,19 +126,15 @@ export async function updateView(
   const current = await getView(userId, slug);
   const schema = await getLiveSchema(userId);
 
-  // Validate the merged result: changing the entity can invalidate filters and
-  // columns that were valid against the previous one.
-  asHttpError(() =>
-    assertViewMatchesSchema(schema, {
-      entity: parsed.entity ?? current.entity,
-      filters: parsed.filters ?? current.filters,
-      sort: parsed.sort === null ? undefined : (parsed.sort ?? current.sort),
-      columns:
-        parsed.columns === null
-          ? undefined
-          : (parsed.columns ?? current.columns),
-    }),
-  );
+  const nextQuery = parsed.query ?? current.query;
+  const nextParameters =
+    parsed.parameters === null
+      ? undefined
+      : (parsed.parameters ?? current.parameters);
+  asHttpError(() => {
+    const resolved = resolveViewQuery(schema, nextQuery, nextParameters);
+    normalizeDataQuery(schema, resolved.query);
+  });
 
   let nextSlug = current.slug;
   if (parsed.slug && parsed.slug !== current.slug) {
@@ -153,12 +148,9 @@ export async function updateView(
       withoutUndefined({
         name: parsed.name,
         slug: nextSlug === current.slug ? undefined : nextSlug,
-        entity: parsed.entity,
         description: parsed.description,
-        filters: parsed.filters,
-        sort: parsed.sort,
-        limit: parsed.limit,
-        columns: parsed.columns,
+        query: parsed.query,
+        parameters: parsed.parameters,
         updatedAt: new Date(),
       }),
     ),
@@ -179,17 +171,27 @@ export async function deleteView(
 export async function runView(
   userId: string,
   slug: string,
-  options: { limit?: number; offset?: number } = {},
+  options: {
+    params?: Record<string, unknown>;
+    timezone?: string;
+  } = {},
 ) {
   const view = await getView(userId, slug);
   const schema = await getLiveSchema(userId);
-  // Views outlive the schema they were built against, so re-check on every run.
-  asHttpError(() => assertViewMatchesSchema(schema, view));
-  const result = await listRecords(userId, view.entity, {
-    limit: options.limit ?? view.limit ?? VIEW_LIMIT_DEFAULT,
-    offset: options.offset,
-    sort: view.sort,
-    filters: view.filters,
-  });
-  return { view, ...result };
+  const resolved = asHttpError(() =>
+    resolveViewQuery(schema, view.query, view.parameters, {
+      params: options.params,
+      timezone: options.timezone,
+    }),
+  );
+  const result = await queryDataWithDb(
+    schema,
+    await tenantDb(userId),
+    resolved.query,
+  );
+  return {
+    view,
+    query: normalizeDataQuery(schema, resolved.query),
+    data: result.data,
+  };
 }

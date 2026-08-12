@@ -107,7 +107,7 @@ test("deep-links relationships and highlights the target row", async ({
   );
 });
 
-test("renders a saved view with its filters and columns applied", async ({
+test("renders a saved InstantQL view with its query applied", async ({
   page,
 }, testInfo) => {
   await page.goto("/e2e-test?view=view");
@@ -115,13 +115,13 @@ test("renders a saved view with its filters and columns applied", async ({
   await expect(page.getByRole("heading", { name: "Open tasks" })).toBeVisible();
   await expect(page.getByText("Everything still to do")).toBeVisible();
 
-  // The stored filter is status = todo, so the finished task is excluded.
+  // The stored query filters status = todo, so the finished task is excluded.
   await expect(page.getByRole("cell", { name: "Still open" })).toBeVisible();
   await expect(
     page.getByRole("cell", { name: "Already finished" }),
   ).toBeHidden();
 
-  // The view selects two columns, so the rest of the entity's fields are gone.
+  // InstantQL fields determine the visible table columns.
   await expect(page.getByRole("columnheader", { name: "title" })).toBeVisible();
   await expect(
     page.getByRole("columnheader", { name: "status" }),

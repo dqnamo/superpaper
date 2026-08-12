@@ -14,14 +14,14 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import type { DataClient } from "@/lib/instant/data-client";
-import { combineClauses, filterClauses } from "@/lib/schema/filters";
+import { combineClauses } from "@/lib/schema/filters";
 import type {
   EntitySpec,
   FieldSpec,
   LinkSpec,
   SchemaSpec,
 } from "@/lib/schema/spec";
-import { assertViewMatchesSchema, type ViewSpec } from "@/lib/views/spec";
+import type { QueryTemplate, ViewSpec } from "@/lib/views/spec";
 import { Button, ButtonLink } from "./ui/button";
 import { AlertDialog, Dialog } from "./ui/dialog";
 import { Field } from "./ui/field";
@@ -78,6 +78,7 @@ export function EntityPage({
   schema,
   dataClient,
   view,
+  viewQuery,
   viewActions,
 }: {
   entity: EntitySpec;
@@ -85,6 +86,8 @@ export function EntityPage({
   dataClient: DataClient;
   /** When set, the entity is filtered and sorted by this saved view. */
   view?: ViewSpec;
+  /** Resolved parameterized InstantQL for a saved view. */
+  viewQuery?: QueryTemplate;
   viewActions?: ReactNode;
 }) {
   const [mutationError, setMutationError] = useState("");
@@ -105,28 +108,22 @@ export function EntityPage({
     () => relationInfo(schema, entity.name),
     [entity.name, schema],
   );
-  const pageSize = view?.limit ?? 50;
-  // A view can outlive the schema it was built against. Check before querying,
-  // so a stale view reports why instead of returning nothing.
-  const viewError = useMemo(() => {
-    if (!view) return "";
-    try {
-      assertViewMatchesSchema(schema, view);
-      return "";
-    } catch (caught) {
-      return caught instanceof Error
-        ? caught.message
-        : "This view no longer matches the schema.";
-    }
-  }, [schema, view]);
+  const viewDefinition = viewQuery?.[entity.name] as
+    | Record<string, unknown>
+    | undefined;
+  const viewOptions = viewDefinition?.$ as Record<string, unknown> | undefined;
+  const pageSize =
+    typeof viewOptions?.limit === "number" ? viewOptions.limit : 50;
+  const viewOffset =
+    typeof viewOptions?.offset === "number" ? viewOptions.offset : 0;
   const visibleFields = useMemo(() => {
-    if (!view?.columns?.length) return entity.fields;
-    const chosen = new Set(view.columns);
+    const fields = viewOptions?.fields;
+    if (!Array.isArray(fields) || fields.length === 0) return entity.fields;
+    const chosen = new Set(fields);
     const picked = entity.fields.filter((field) => chosen.has(field.name));
     return picked.length > 0 ? picked : entity.fields;
-  }, [entity.fields, view]);
+  }, [entity.fields, viewOptions?.fields]);
   const query = useMemo(() => {
-    if (viewError) return null;
     const relationQueries = Object.fromEntries(
       relations.map((relation) => [relation.label, {}]),
     );
@@ -138,13 +135,16 @@ export function EntityPage({
         },
       };
     }
-    const options: Record<string, unknown> = { limit: pageSize, offset };
-    const effectiveSort = sort ?? view?.sort;
-    if (effectiveSort)
-      options.order = { [effectiveSort.field]: effectiveSort.direction };
-    const clauses: Record<string, unknown>[] = view
-      ? filterClauses(entity, view.filters)
-      : [];
+    const options: Record<string, unknown> = {
+      ...(viewOptions ?? {}),
+      limit: pageSize,
+      offset: viewOffset + offset,
+    };
+    if (sort) options.order = { [sort.field]: sort.direction };
+    const clauses: Record<string, unknown>[] = [];
+    if (viewOptions?.where) {
+      clauses.push(viewOptions.where as Record<string, unknown>);
+    }
     if (filterField && filterValue) {
       const field = entity.fields.find((item) => item.name === filterField);
       let value: unknown = filterValue;
@@ -158,7 +158,17 @@ export function EntityPage({
     }
     const where = combineClauses(clauses);
     if (where) options.where = where;
-    return { [entity.name]: { $: options, ...relationQueries } };
+    else delete options.where;
+    const nestedViewQuery = Object.fromEntries(
+      Object.entries(viewDefinition ?? {}).filter(([key]) => key !== "$"),
+    );
+    return {
+      [entity.name]: {
+        ...relationQueries,
+        ...nestedViewQuery,
+        $: options,
+      },
+    };
   }, [
     entity,
     filterField,
@@ -168,15 +178,16 @@ export function EntityPage({
     pageSize,
     relations,
     sort,
-    view,
-    viewError,
+    viewDefinition,
+    viewOffset,
+    viewOptions,
   ]);
   const result = dataClient.useQuery(query);
   const records =
     ((result.data as Record<string, RecordValue[]> | undefined)?.[
       entity.name
     ] as RecordValue[] | undefined) ?? [];
-  const error = mutationError || viewError || result.error?.message;
+  const error = mutationError || result.error?.message;
 
   useEffect(() => {
     if (
@@ -190,6 +201,35 @@ export function EntityPage({
       ?.scrollIntoView({ behavior: "auto", block: "center" });
     centeredRecordId.current = highlightedRecordId;
   }, [highlightedRecordId, records]);
+
+  async function editRecord(record: RecordValue) {
+    if (!Array.isArray(viewOptions?.fields)) {
+      setEditing(record);
+      return;
+    }
+    try {
+      setMutationError("");
+      const relationQueries = Object.fromEntries(
+        relations.map((relation) => [relation.label, {}]),
+      );
+      const response = await dataClient.queryOnce({
+        [entity.name]: {
+          $: { where: { id: record.id }, limit: 1 },
+          ...relationQueries,
+        },
+      } as never);
+      const fullRecord = (response.data as Record<string, RecordValue[]>)[
+        entity.name
+      ]?.[0];
+      setEditing(fullRecord ?? record);
+    } catch (caught) {
+      setMutationError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not load the complete record.",
+      );
+    }
+  }
 
   async function remove() {
     if (!deleting) return;
@@ -446,7 +486,7 @@ export function EntityPage({
                       <Button
                         variant="ghost"
                         aria-label={`Edit ${record.id}`}
-                        onClick={() => setEditing(record)}
+                        onClick={() => void editRecord(record)}
                       >
                         <NotePencilIcon size={14} />
                       </Button>
@@ -469,7 +509,7 @@ export function EntityPage({
         <span>
           {highlightedRecordId
             ? "Linked record"
-            : `${offset + 1}–${offset + records.length}`}
+            : `${viewOffset + offset + 1}–${viewOffset + offset + records.length}`}
         </span>
         {!highlightedRecordId && (
           <div className="flex gap-1">

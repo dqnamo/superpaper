@@ -43,6 +43,9 @@ function viewsEntity() {
     slug: i.string().unique().indexed(),
     entity: i.string().indexed(),
     description: i.string().optional(),
+    query: i.any().optional(),
+    parameters: i.any().optional(),
+    // Kept through the v2 rollout so existing rows can be converted safely.
     filters: i.any().optional(),
     sort: i.any().optional(),
     limit: i.number().optional(),
