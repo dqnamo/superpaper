@@ -23,12 +23,21 @@ describe("OAuth 2.1 rules", () => {
     expect(verifyPkce("short", pkceChallenge("short"))).toBe(false);
   });
 
-  it("accepts HTTPS and loopback redirects only", () => {
+  it("accepts HTTPS, loopback, and custom app redirects", () => {
     expect(validateRedirectUri("https://agent.example/callback")).toBe(
       "https://agent.example/callback",
     );
     expect(validateRedirectUri("http://127.0.0.1:49152/callback")).toContain(
       "127.0.0.1",
+    );
+    expect(
+      validateRedirectUri("cursor://anysphere.cursor-mcp/oauth/callback"),
+    ).toBe("cursor://anysphere.cursor-mcp/oauth/callback");
+    expect(validateRedirectUri("vscode://example/oauth/callback")).toBe(
+      "vscode://example/oauth/callback",
+    );
+    expect(validateRedirectUri("com.example.app:/oauth/callback")).toBe(
+      "com.example.app:/oauth/callback",
     );
     expect(() =>
       validateRedirectUri("http://agent.example/callback"),
@@ -36,6 +45,19 @@ describe("OAuth 2.1 rules", () => {
     expect(() =>
       validateRedirectUri("https://agent.example/callback#fragment"),
     ).toThrow();
+  });
+
+  it("rejects dangerous and non-callback schemes", () => {
+    for (const redirectUri of [
+      "javascript:alert(document.cookie)",
+      "data:text/html,callback",
+      "file:///tmp/callback",
+      "blob:https://agent.example/callback",
+      "mailto:agent@example.com",
+      "ftp://agent.example/callback",
+    ]) {
+      expect(() => validateRedirectUri(redirectUri)).toThrow();
+    }
   });
 
   it("enforces supported and granted scopes", () => {
