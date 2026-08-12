@@ -4,8 +4,8 @@ import { id } from "@instantdb/react";
 import { useMemo } from "react";
 import type { DataClient } from "@/lib/instant/data-client";
 import type { SchemaSpec } from "@/lib/schema/spec";
+import { browserTimezone, resolveViewQuery } from "./query-template";
 import {
-  assertViewMatchesSchema,
   availableSlug,
   parseViewRecord,
   sortViews,
@@ -16,7 +16,7 @@ import {
 
 const MAX_VIEWS = 500;
 
-const OPTIONAL_FIELDS = ["description", "sort", "limit", "columns"] as const;
+const OPTIONAL_FIELDS = ["description", "parameters"] as const;
 
 /**
  * Live-query the caller's saved views.
@@ -57,8 +57,7 @@ function payload(
   const attributes: Record<string, unknown> = {
     name: input.name,
     slug,
-    entity: input.entity,
-    filters: input.filters ?? [],
+    query: input.query,
     updatedAt: new Date(),
   };
   for (const field of OPTIONAL_FIELDS) {
@@ -75,7 +74,9 @@ export async function createView(
   existing: ViewSpec[],
   input: ViewCreateInput,
 ): Promise<string> {
-  assertViewMatchesSchema(schema, input);
+  resolveViewQuery(schema, input.query, input.parameters, {
+    timezone: browserTimezone(),
+  });
   const slug = input.slug ?? availableSlug(existing, input.name);
   await dataClient.transact(
     dataClient.tx[VIEWS_ENTITY][id()].update({
@@ -92,7 +93,9 @@ export async function updateView(
   view: ViewSpec,
   input: ViewCreateInput,
 ): Promise<string> {
-  assertViewMatchesSchema(schema, input);
+  resolveViewQuery(schema, input.query, input.parameters, {
+    timezone: browserTimezone(),
+  });
   await dataClient.transact(
     dataClient.tx[VIEWS_ENTITY][view.id].update(
       payload(input, input.slug ?? view.slug, view),

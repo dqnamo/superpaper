@@ -51,5 +51,20 @@ describe("Projectpaper MCP tools", () => {
     ).toMatchObject({
       required: ["operations"],
     });
+    expect(
+      tools.find((tool) => tool.name === "views_create")?.inputSchema,
+    ).toMatchObject({
+      required: ["name", "query"],
+      properties: { query: { type: "object" } },
+    });
+    expect(
+      tools.find((tool) => tool.name === "views_run")?.inputSchema,
+    ).toMatchObject({
+      required: ["slug"],
+      properties: {
+        params: { type: "object" },
+        timezone: { type: "string" },
+      },
+    });
   });
 });

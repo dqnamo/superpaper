@@ -6,15 +6,17 @@ import {
 } from "@/lib/schema/compiler";
 import { normalizeSchemaSpec, VIEWS_ENTITY } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
+import { resolveViewQuery } from "./query-template";
 import {
-  assertViewMatchesSchema,
   availableSlug,
+  legacyViewQuery,
   parseViewRecord,
   slugify,
   sortViews,
   type ViewSpec,
   ViewValidationError,
   viewCreateSchema,
+  viewEntityName,
   viewUpdateSchema,
 } from "./spec";
 
@@ -23,8 +25,7 @@ function view(overrides: Partial<ViewSpec> = {}): ViewSpec {
     id: "view-1",
     name: "Overdue tasks",
     slug: "overdue-tasks",
-    entity: "tasks",
-    filters: [],
+    query: { tasks: { $: { limit: 50 } } },
     ...overrides,
   };
 }
@@ -32,9 +33,10 @@ function view(overrides: Partial<ViewSpec> = {}): ViewSpec {
 describe("views in the compiled schema", () => {
   it("declares the views entity on every compile so an overwrite push keeps it", () => {
     const compiled = schemaSpecToInstant(STARTER_SCHEMA) as unknown as {
-      entities: Record<string, unknown>;
+      entities: Record<string, { attrs: Record<string, unknown> }>;
     };
     expect(Object.keys(compiled.entities)).toContain(VIEWS_ENTITY);
+    expect(compiled.entities[VIEWS_ENTITY].attrs).toHaveProperty("query");
   });
 
   it("hides the views entity from the editable schema", () => {
@@ -56,123 +58,155 @@ describe("views in the compiled schema", () => {
 });
 
 describe("view slugs", () => {
-  it("derives a slug from a name", () => {
+  it("derives and de-duplicates slugs", () => {
     expect(slugify("Overdue tasks!")).toBe("overdue-tasks");
-    expect(slugify("  Due   this week  ")).toBe("due-this-week");
+    expect(
+      availableSlug(
+        [
+          view({ slug: "overdue-tasks" }),
+          view({ id: "view-2", slug: "overdue-tasks-2" }),
+        ],
+        "Overdue tasks",
+      ),
+    ).toBe("overdue-tasks-3");
   });
 
   it("rejects names with nothing to slugify", () => {
     expect(() => slugify("!!!")).toThrow(ViewValidationError);
   });
-
-  it("suffixes until the slug is free", () => {
-    const existing = [
-      view({ slug: "overdue-tasks" }),
-      view({ id: "view-2", slug: "overdue-tasks-2" }),
-    ];
-    expect(availableSlug(existing, "Overdue tasks")).toBe("overdue-tasks-3");
-  });
 });
 
-describe("validating a view against the live schema", () => {
-  it("accepts a view that matches", () => {
+describe("parameterized view queries", () => {
+  it("resolves system dates using the supplied timezone", () => {
+    const resolved = resolveViewQuery(
+      STARTER_SCHEMA,
+      {
+        tasks: {
+          $: {
+            where: {
+              dueAt: {
+                $gte: { $param: "system.today.start" },
+                $lt: { $param: "system.today.end" },
+              },
+            },
+          },
+        },
+      },
+      {},
+      {
+        now: new Date("2026-08-12T12:00:00.000Z"),
+        timezone: "Europe/London",
+      },
+    );
+
+    expect(resolved.entity).toBe("tasks");
+    expect(resolved.query).toEqual({
+      tasks: {
+        $: {
+          where: {
+            dueAt: {
+              $gte: "2026-08-11T23:00:00.000Z",
+              $lt: "2026-08-12T23:00:00.000Z",
+            },
+          },
+          limit: 50,
+        },
+      },
+    });
+  });
+
+  it("preserves typed input defaults and accepts overrides", () => {
+    const resolved = resolveViewQuery(
+      STARTER_SCHEMA,
+      {
+        tasks: {
+          $: {
+            where: { status: { $param: "input.status" } },
+            limit: { $param: "input.limit" },
+          },
+        },
+      },
+      { status: "todo", limit: 20 },
+      { params: { status: "done" } },
+    );
+    expect(resolved.query).toEqual({
+      tasks: { $: { where: { status: "done" }, limit: 20 } },
+    });
+  });
+
+  it("rejects missing, unknown, and malformed parameters", () => {
     expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, {
-        entity: "tasks",
-        filters: [{ field: "status", operator: "eq", value: "todo" }],
-        sort: { field: "dueAt", direction: "asc" },
-        columns: ["title", "status"],
+      resolveViewQuery(STARTER_SCHEMA, {
+        tasks: { $: { where: { status: { $param: "input.status" } } } },
       }),
-    ).not.toThrow();
-  });
-
-  it("rejects an unknown entity", () => {
+    ).toThrow(/Missing view parameter/);
     expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, { entity: "missing" }),
-    ).toThrow(ViewValidationError);
-  });
-
-  it("rejects the reserved views entity as a target", () => {
+      resolveViewQuery(
+        STARTER_SCHEMA,
+        { tasks: {} },
+        {},
+        { params: { surprise: true } },
+      ),
+    ).toThrow(/Unknown view parameter/);
     expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, { entity: VIEWS_ENTITY }),
-    ).toThrow(ViewValidationError);
-  });
-
-  it("rejects an unknown filter field", () => {
-    expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, {
-        entity: "tasks",
-        filters: [{ field: "nope", operator: "eq", value: 1 }],
+      resolveViewQuery(STARTER_SCHEMA, {
+        tasks: { $: { limit: { $param: 12 } } },
       }),
-    ).toThrow(/Unknown filter field/);
+    ).toThrow(/must only contain/);
   });
 
-  it("rejects comparisons against unindexed fields", () => {
+  it("requires exactly one known, non-system entity", () => {
+    expect(() => viewEntityName(STARTER_SCHEMA, {})).toThrow(/exactly one/);
     expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, {
-        entity: "tasks",
-        // `title` exists but is not indexed, so only `eq` is available.
-        filters: [{ field: "title", operator: "like", value: "%a%" }],
-      }),
-    ).toThrow(/must be indexed/);
-  });
-
-  it("rejects sorting by an unindexed field", () => {
+      viewEntityName(STARTER_SCHEMA, { tasks: {}, notes: {} }),
+    ).toThrow(/exactly one/);
     expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, {
-        entity: "tasks",
-        sort: { field: "title", direction: "asc" },
-      }),
-    ).toThrow(/indexed/);
-  });
-
-  it("rejects unknown columns", () => {
-    expect(() =>
-      assertViewMatchesSchema(STARTER_SCHEMA, {
-        entity: "tasks",
-        columns: ["title", "nope"],
-      }),
-    ).toThrow(/Unknown column/);
+      viewEntityName(STARTER_SCHEMA, { [VIEWS_ENTITY]: {} }),
+    ).toThrow(/Unknown entity/);
   });
 });
 
 describe("reading stored view rows", () => {
-  it("keeps a well-formed row intact", () => {
+  it("keeps a query row intact", () => {
     const parsed = parseViewRecord({
       id: "abc",
-      name: "Overdue tasks",
-      slug: "overdue-tasks",
+      name: "Open tasks",
+      slug: "open-tasks",
+      query: { tasks: { $: { where: { status: "todo" } } } },
+      parameters: { status: "todo" },
+    });
+    expect(parsed.query).toEqual({
+      tasks: { $: { where: { status: "todo" } } },
+    });
+    expect(parsed.parameters).toEqual({ status: "todo" });
+  });
+
+  it("converts legacy filter-builder rows", () => {
+    const stored = {
       entity: "tasks",
-      filters: [{ field: "status", operator: "eq", value: "todo" }],
-      sort: { field: "dueAt", direction: "desc" },
+      filters: [
+        { field: "status", operator: "eq", value: "todo" },
+        { field: "dueAt", operator: "lt", value: "2026-08-13" },
+      ],
+      sort: { field: "dueAt", direction: "asc" },
       limit: 25,
-      columns: ["title"],
+      columns: ["title", "status"],
+    };
+    expect(legacyViewQuery(stored)).toEqual({
+      tasks: {
+        $: {
+          limit: 25,
+          where: {
+            and: [{ status: "todo" }, { dueAt: { $lt: "2026-08-13" } }],
+          },
+          order: { dueAt: "asc" },
+          fields: ["id", "title", "status"],
+        },
+      },
     });
-    expect(parsed.filters).toHaveLength(1);
-    expect(parsed.sort).toEqual({ field: "dueAt", direction: "desc" });
-    expect(parsed.limit).toBe(25);
-    expect(parsed.columns).toEqual(["title"]);
-  });
-
-  it("survives rows written with junk in the JSON columns", () => {
-    const parsed = parseViewRecord({
-      id: "abc",
-      slug: "broken",
-      entity: "tasks",
-      filters: "not-an-array",
-      sort: { field: 12 },
-      limit: "many",
-      columns: {},
-    });
-    expect(parsed.filters).toEqual([]);
-    expect(parsed.sort).toBeUndefined();
-    expect(parsed.limit).toBeUndefined();
-    expect(parsed.columns).toBeUndefined();
-    expect(parsed.name).toBe("Untitled view");
-  });
-
-  it("clamps an oversized stored limit", () => {
-    expect(parseViewRecord({ id: "a", limit: 5000 }).limit).toBe(100);
+    expect(
+      parseViewRecord({ id: "abc", slug: "legacy", ...stored }).query,
+    ).toEqual(legacyViewQuery(stored));
   });
 
   it("sorts views by name", () => {
@@ -185,33 +219,32 @@ describe("reading stored view rows", () => {
 });
 
 describe("view input schemas", () => {
-  it("requires a name and an entity on create", () => {
-    expect(viewCreateSchema.safeParse({ entity: "tasks" }).success).toBe(false);
+  it("requires a name and query on create", () => {
+    expect(viewCreateSchema.safeParse({ name: "All tasks" }).success).toBe(
+      false,
+    );
     expect(
-      viewCreateSchema.safeParse({ name: "All tasks", entity: "tasks" })
-        .success,
+      viewCreateSchema.safeParse({
+        name: "All tasks",
+        query: { tasks: {} },
+      }).success,
     ).toBe(true);
-  });
-
-  it("rejects an oversized page size", () => {
-    expect(
-      viewCreateSchema.safeParse({ name: "A", entity: "tasks", limit: 5000 })
-        .success,
-    ).toBe(false);
   });
 
   it("rejects a malformed explicit slug", () => {
     expect(
       viewCreateSchema.safeParse({
         name: "A",
-        entity: "tasks",
+        query: { tasks: {} },
         slug: "Not A Slug",
       }).success,
     ).toBe(false);
   });
 
-  it("accepts null on update to clear an optional field", () => {
-    const parsed = viewUpdateSchema.safeParse({ sort: null, limit: null });
-    expect(parsed.success).toBe(true);
+  it("accepts null on update to clear optional metadata", () => {
+    expect(
+      viewUpdateSchema.safeParse({ description: null, parameters: null })
+        .success,
+    ).toBe(true);
   });
 });
