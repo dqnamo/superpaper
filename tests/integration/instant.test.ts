@@ -53,6 +53,24 @@ describe("disposable Instant data apps", () => {
     expect((await firstDb.query({ notes: {} })).notes).toHaveLength(0);
   });
 
+  it("creates a query-based saved view without the legacy entity field", async () => {
+    const db = init({ appId: second.id, adminToken: second.adminToken });
+    const viewId = id();
+    const now = new Date().toISOString();
+    await db.transact(
+      db.tx._views[viewId].update({
+        name: "Open tasks",
+        slug: `open-tasks-${Date.now()}`,
+        query: { tasks: { $: { where: { status: "todo" } } } },
+        createdAt: now,
+        updatedAt: now,
+      }),
+    );
+    const stored = await db.query({ _views: { $: { where: { id: viewId } } } });
+    expect(stored._views).toHaveLength(1);
+    await db.transact(db.tx._views[viewId].delete());
+  });
+
   it("runs the generic query and atomic transaction contracts end to end", async () => {
     const db = init({
       appId: first.id,

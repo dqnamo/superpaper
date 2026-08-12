@@ -51,9 +51,13 @@ describe("views in the compiled schema", () => {
 
   it("can push the views entity on its own for a backfill", () => {
     const compiled = viewsOnlySchema() as unknown as {
-      entities: Record<string, unknown>;
+      entities: Record<
+        string,
+        { attrs: Record<string, { required: boolean }> }
+      >;
     };
     expect(Object.keys(compiled.entities)).toEqual([VIEWS_ENTITY]);
+    expect(compiled.entities[VIEWS_ENTITY].attrs.entity.required).toBe(false);
   });
 });
 

@@ -41,7 +41,9 @@ function viewsEntity() {
   return i.entity({
     name: i.string(),
     slug: i.string().unique().indexed(),
-    entity: i.string().indexed(),
+    // Legacy v1 rows still use this field. Query-based views derive the
+    // entity from `query`, so new rows must not be required to write it.
+    entity: i.string().indexed().optional(),
     description: i.string().optional(),
     query: i.any().optional(),
     parameters: i.any().optional(),

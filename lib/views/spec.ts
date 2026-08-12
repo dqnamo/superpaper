@@ -13,7 +13,7 @@ export { VIEWS_ENTITY };
 export const VIEW_LIMIT_MAX = 100;
 
 /** Bumped when the `_views` entity shape changes, to trigger a backfill push. */
-export const VIEWS_SCHEMA_VERSION = 2;
+export const VIEWS_SCHEMA_VERSION = 3;
 
 export type QueryTemplate = Record<string, unknown>;
 export type ViewParameters = Record<string, unknown>;
