@@ -8,6 +8,21 @@ export const OAUTH_SCOPES = [
 ] as const;
 export type OAuthScope = (typeof OAUTH_SCOPES)[number];
 
+const BLOCKED_REDIRECT_PROTOCOLS = new Set([
+  "about:",
+  "blob:",
+  "data:",
+  "file:",
+  "ftp:",
+  "javascript:",
+  "mailto:",
+  "sms:",
+  "tel:",
+  "vbscript:",
+  "ws:",
+  "wss:",
+]);
+
 export function parseScopes(
   input?: string | null,
   fallback: OAuthScope[] = ["schema:read", "data:read"],
@@ -34,12 +49,15 @@ export function validateRedirectUri(input: string): string {
     uri.hostname === "127.0.0.1" ||
     uri.hostname === "[::1]" ||
     uri.hostname === "localhost";
-  if (
-    uri.hash ||
-    (uri.protocol !== "https:" && !(uri.protocol === "http:" && loopback))
-  ) {
+  const secureWeb = uri.protocol === "https:";
+  const loopbackHttp = uri.protocol === "http:" && loopback;
+  const customAppScheme =
+    uri.protocol !== "http:" &&
+    uri.protocol !== "https:" &&
+    !BLOCKED_REDIRECT_PROTOCOLS.has(uri.protocol);
+  if (uri.hash || (!secureWeb && !loopbackHttp && !customAppScheme)) {
     throw new Error(
-      "Redirect URIs must use HTTPS, except for loopback HTTP callbacks.",
+      "Redirect URIs must use HTTPS, loopback HTTP, or a custom app scheme.",
     );
   }
   return uri.toString();
