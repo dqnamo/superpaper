@@ -197,30 +197,17 @@ const reused = await json(
   }),
 );
 assert(
-  reused.response.status === 400 && reused.body.error === "invalid_grant",
-  "Refresh-token reuse was not rejected.",
-);
-const revokedFamily = await json(
-  await fetch(`${origin}/oauth/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: rotated.body.refresh_token,
-      client_id: clientId,
-      resource,
-    }),
-  }),
-);
-assert(
-  revokedFamily.response.status === 400 &&
-    revokedFamily.body.error === "invalid_grant",
-  "Refresh-token family was not revoked after reuse.",
+  reused.response.ok &&
+    reused.body.access_token === rotated.body.access_token &&
+    reused.body.refresh_token === rotated.body.refresh_token,
+  "An immediate refresh retry did not return the original rotation response.",
 );
 
 await Promise.all([
   revoke(fullTokens.body.access_token),
+  revoke(fullTokens.body.refresh_token),
   revoke(readTokens.body.access_token),
+  revoke(readTokens.body.refresh_token),
   revoke(rotated.body.access_token),
 ]);
 const revokedAccess = await fetch(resource, {
@@ -243,5 +230,5 @@ const revokedAccess = await fetch(resource, {
 assert(revokedAccess.status === 401, "Revoked access token was accepted.");
 
 console.log(
-  "Projectpaper OAuth smoke passed: registration, PKCE, audience, reuse, scopes, rotation, revocation, provisioning, and MCP.",
+  "Projectpaper OAuth smoke passed: registration, PKCE, audience, idempotent refresh, scopes, rotation, revocation, provisioning, and MCP.",
 );

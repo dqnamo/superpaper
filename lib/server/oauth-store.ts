@@ -15,7 +15,12 @@ import {
   isAuthorizationCodeInactive,
   isRefreshReuse,
 } from "@/lib/oauth/token-state";
-import { hashToken, randomToken } from "@/lib/security/crypto";
+import {
+  decryptSecret,
+  encryptSecret,
+  hashToken,
+  randomToken,
+} from "@/lib/security/crypto";
 import { verifyApiKey } from "./api-key-store";
 import { controlDb, HttpError } from "./control";
 import { getServerEnv } from "./env";
@@ -23,6 +28,7 @@ import { getServerEnv } from "./env";
 const CODE_TTL = 5 * 60 * 1000;
 const ACCESS_TTL = 60 * 60 * 1000;
 const REFRESH_TTL = 30 * 24 * 60 * 60 * 1000;
+const REFRESH_RETRY_GRACE = 30 * 1000;
 
 type OAuthClientRecord = {
   id: string;
@@ -63,6 +69,16 @@ type RefreshRecord = {
   expiresAt: Date;
   rotatedAt?: Date;
   revokedAt?: Date;
+  retryUntil?: Date;
+  encryptedRetryResponse?: string;
+};
+
+type OAuthTokenResponse = {
+  access_token: string;
+  token_type: "Bearer";
+  expires_in: number;
+  refresh_token: string;
+  scope: string;
 };
 
 function tokenHash(token: string) {
@@ -221,6 +237,36 @@ export async function finishAuthorization(
   return redirect.toString();
 }
 
+function prepareTokenIssue(
+  fields: {
+    userId: string;
+    clientId: string;
+    scopes: OAuthScope[];
+    resource: string;
+    familyId?: string;
+  },
+  now = new Date(),
+) {
+  const accessToken = randomToken(32);
+  const refreshToken = randomToken(32);
+  return {
+    accessId: id(),
+    refreshId: id(),
+    accessToken,
+    refreshToken,
+    familyId: fields.familyId ?? id(),
+    accessExpiresAt: new Date(now.getTime() + ACCESS_TTL),
+    refreshExpiresAt: new Date(now.getTime() + REFRESH_TTL),
+    response: {
+      access_token: accessToken,
+      token_type: "Bearer",
+      expires_in: ACCESS_TTL / 1000,
+      refresh_token: refreshToken,
+      scope: fields.scopes.join(" "),
+    } satisfies OAuthTokenResponse,
+  };
+}
+
 async function issueTokens(fields: {
   userId: string;
   clientId: string;
@@ -228,39 +274,31 @@ async function issueTokens(fields: {
   resource: string;
   familyId?: string;
 }) {
-  const accessToken = randomToken(32);
-  const refreshToken = randomToken(32);
-  const familyId = fields.familyId ?? id();
   const now = new Date();
+  const issued = prepareTokenIssue(fields, now);
   const db = controlDb();
   await db.transact([
-    db.tx.oauthAccessTokens[id()].update({
-      tokenHash: tokenHash(accessToken),
+    db.tx.oauthAccessTokens[issued.accessId].update({
+      tokenHash: tokenHash(issued.accessToken),
       userId: fields.userId,
       clientId: fields.clientId,
       scopes: fields.scopes,
       resource: fields.resource,
-      expiresAt: new Date(now.getTime() + ACCESS_TTL),
+      expiresAt: issued.accessExpiresAt,
       createdAt: now,
     }),
-    db.tx.oauthRefreshTokens[id()].update({
-      tokenHash: tokenHash(refreshToken),
-      familyId,
+    db.tx.oauthRefreshTokens[issued.refreshId].update({
+      tokenHash: tokenHash(issued.refreshToken),
+      familyId: issued.familyId,
       userId: fields.userId,
       clientId: fields.clientId,
       scopes: fields.scopes,
       resource: fields.resource,
-      expiresAt: new Date(now.getTime() + REFRESH_TTL),
+      expiresAt: issued.refreshExpiresAt,
       createdAt: now,
     }),
   ]);
-  return {
-    access_token: accessToken,
-    token_type: "Bearer",
-    expires_in: ACCESS_TTL / 1000,
-    refresh_token: refreshToken,
-    scope: fields.scopes.join(" "),
-  };
+  return issued.response;
 }
 
 export async function exchangeAuthorizationCode(input: {
@@ -337,28 +375,62 @@ async function revokeGrants(userId: string, clientId: string) {
   }
 }
 
+async function findRefreshToken(
+  refreshToken: string,
+): Promise<RefreshRecord | undefined> {
+  const result = await controlDb().query({
+    oauthRefreshTokens: {
+      $: { where: { tokenHash: tokenHash(refreshToken) }, limit: 1 },
+    },
+  });
+  return result.oauthRefreshTokens[0] as RefreshRecord | undefined;
+}
+
+function readRetryResponse(
+  refresh: RefreshRecord,
+  requestedScopes: OAuthScope[],
+  now = Date.now(),
+): OAuthTokenResponse | undefined {
+  if (
+    refresh.revokedAt ||
+    !refresh.rotatedAt ||
+    !refresh.retryUntil ||
+    new Date(refresh.retryUntil).getTime() <= now ||
+    !refresh.encryptedRetryResponse
+  ) {
+    return undefined;
+  }
+  const value = JSON.parse(
+    decryptSecret(
+      refresh.encryptedRetryResponse,
+      getServerEnv().DATA_APP_ENCRYPTION_KEY,
+    ),
+  ) as Partial<OAuthTokenResponse>;
+  if (
+    typeof value.access_token !== "string" ||
+    value.token_type !== "Bearer" ||
+    typeof value.expires_in !== "number" ||
+    typeof value.refresh_token !== "string" ||
+    value.scope !== requestedScopes.join(" ")
+  ) {
+    return undefined;
+  }
+  return value as OAuthTokenResponse;
+}
+
 export async function rotateRefreshToken(input: {
   refreshToken: string;
   clientId: string;
   scope?: string;
   resource?: string;
 }) {
-  const result = await controlDb().query({
-    oauthRefreshTokens: {
-      $: { where: { tokenHash: tokenHash(input.refreshToken) }, limit: 1 },
-    },
-  });
-  const refresh = result.oauthRefreshTokens[0] as RefreshRecord | undefined;
+  const refresh = await findRefreshToken(input.refreshToken);
   if (
     !refresh ||
     refresh.clientId !== input.clientId ||
     new Date(refresh.expiresAt).getTime() <= Date.now()
   )
     throw new HttpError(400, "invalid_grant");
-  if (isRefreshReuse(refresh)) {
-    await revokeFamily(refresh.familyId);
-    throw new HttpError(400, "invalid_grant");
-  }
   if (refresh.resource !== expectedResource(input.resource))
     throw new HttpError(400, "invalid_target");
   const granted = parseScopes((refresh.scopes as string[]).join(" "));
@@ -370,6 +442,29 @@ export async function rotateRefreshToken(input: {
   }
   if (!isScopeSubset(requested, granted))
     throw new HttpError(400, "invalid_scope");
+  if (refresh.revokedAt) throw new HttpError(400, "invalid_grant");
+  if (isRefreshReuse(refresh)) {
+    const retry = readRetryResponse(refresh, requested);
+    if (retry) return retry;
+    await revokeFamily(refresh.familyId);
+    throw new HttpError(400, "invalid_grant");
+  }
+
+  const now = new Date();
+  const issued = prepareTokenIssue(
+    {
+      userId: refresh.userId,
+      clientId: refresh.clientId,
+      scopes: requested,
+      resource: refresh.resource,
+      familyId: refresh.familyId,
+    },
+    now,
+  );
+  const encryptedRetryResponse = encryptSecret(
+    JSON.stringify(issued.response),
+    getServerEnv().DATA_APP_ENCRYPTION_KEY,
+  );
   const db = controlDb();
   try {
     await db.transact([
@@ -378,20 +473,39 @@ export async function rotateRefreshToken(input: {
         createdAt: new Date(),
       }),
       db.tx.oauthRefreshTokens[refresh.id].update({
-        rotatedAt: new Date(),
+        rotatedAt: now,
+        retryUntil: new Date(now.getTime() + REFRESH_RETRY_GRACE),
+        encryptedRetryResponse,
+      }),
+      db.tx.oauthAccessTokens[issued.accessId].update({
+        tokenHash: tokenHash(issued.accessToken),
+        userId: refresh.userId,
+        clientId: refresh.clientId,
+        scopes: requested,
+        resource: refresh.resource,
+        expiresAt: issued.accessExpiresAt,
+        createdAt: now,
+      }),
+      db.tx.oauthRefreshTokens[issued.refreshId].update({
+        tokenHash: tokenHash(issued.refreshToken),
+        familyId: refresh.familyId,
+        userId: refresh.userId,
+        clientId: refresh.clientId,
+        scopes: requested,
+        resource: refresh.resource,
+        expiresAt: issued.refreshExpiresAt,
+        createdAt: now,
       }),
     ]);
-  } catch {
-    await revokeFamily(refresh.familyId);
-    throw new HttpError(400, "invalid_grant");
+  } catch (error) {
+    const latest = await findRefreshToken(input.refreshToken);
+    if (latest) {
+      const retry = readRetryResponse(latest, requested);
+      if (retry) return retry;
+    }
+    throw error;
   }
-  return issueTokens({
-    userId: refresh.userId,
-    clientId: refresh.clientId,
-    scopes: requested,
-    resource: refresh.resource,
-    familyId: refresh.familyId,
-  });
+  return issued.response;
 }
 
 export async function revokeToken(token: string) {

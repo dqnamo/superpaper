@@ -107,10 +107,17 @@ token. Save the key immediately and revoke it later from Settings if needed.
 
 The protected-resource and authorization-server metadata are exposed below `/.well-known/`. Public clients register at `/oauth/register`, request consent at `/oauth/authorize`, exchange or refresh at `/oauth/token`, and revoke at `/oauth/revoke`.
 
+OAuth access tokens last one hour. Refresh tokens rotate on use, and identical
+refresh retries within 30 seconds receive the same encrypted, persisted token
+response so concurrent requests and lost responses do not disconnect a client.
+Authorize each client installation independently; do not copy refresh tokens
+between installations. For unattended integrations, prefer one revocable API
+key per installation.
+
 Schema writes always use a `schema_plan` → `schema_apply` sequence. `query` accepts structured InstantQL with nested relationships, selected fields, filters, indexed sorting, and top-level pagination. Top-level result sets default to 50 records and are capped at 100. `transact` atomically accepts up to 100 create, update, merge, link, unlink, and delete operations. Creates can declare a local `ref`, which later operations use as `@ref`; `dryRun: true` validates without writing. Committed record deletes and view deletes require `confirm: true`. The server validates every entity, field, filter, sort, relation, tenant, token audience, and scope against live state before touching a data app.
 
 View tools reuse the `data:read` and `data:write` scopes, so existing clients do not need to re-consent. `views_create` derives a slug from the name, suffixing on collision, and validates the resolved InstantQL against the live schema. A complete JSON value such as `{ "$param": "system.today.start" }` resolves at query time; `system.now`, `system.today.start`, `system.today.end`, `system.timezone`, and stored `input.*` defaults are available. `views_run` accepts input overrides and an optional IANA timezone, then re-validates before querying.
 
 The smoke command expects an OAuth access token with all four Projectpaper scopes. It connects through the official MCP v2 client, checks the tool catalog, adds and later removes a temporary field, and exercises generic query plus atomic create, update, and confirmed delete against Notes.
 
-The OAuth smoke command is intended for deployment verification. It authenticates a named control-app user with the local admin credential, then verifies dynamic registration, PKCE, audience binding, code reuse rejection, scope enforcement, refresh rotation and reuse detection, revocation, tenant provisioning, and the complete MCP smoke flow against `APP_ORIGIN`.
+The OAuth smoke command is intended for deployment verification. It authenticates a named control-app user with the local admin credential, then verifies dynamic registration, PKCE, audience binding, code reuse rejection, scope enforcement, refresh rotation and idempotent retry handling, revocation, tenant provisioning, and the complete MCP smoke flow against `APP_ORIGIN`.

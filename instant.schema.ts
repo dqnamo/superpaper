@@ -83,6 +83,8 @@ const schema = i.schema({
       expiresAt: i.date().indexed(),
       rotatedAt: i.date().optional(),
       revokedAt: i.date().optional(),
+      retryUntil: i.date().optional(),
+      encryptedRetryResponse: i.string().optional(),
       createdAt: i.date().indexed(),
     }),
     oauthRefreshUses: i.entity({
