@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "target": {
+    "apiURI": "https://db-api.example.com",
+    "controlAppId": "00000000-0000-4000-8000-000000000001",
+    "controlAdminToken": "replace-with-target-control-admin-token"
+  },
+  "dataApps": [
+    {
+      "sourceAppId": "00000000-0000-4000-8000-000000000002",
+      "targetAppId": "00000000-0000-4000-8000-000000000003",
+      "targetAdminToken": "replace-with-target-data-app-admin-token"
+    }
+  ]
+}

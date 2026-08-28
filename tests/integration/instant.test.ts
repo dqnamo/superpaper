@@ -10,7 +10,8 @@ import {
 } from "../../lib/server/data-service";
 
 describe("disposable Instant data apps", () => {
-  const platform = new PlatformApi();
+  const apiURI = process.env.INSTANT_API_URI ?? "https://api.instantdb.com";
+  const platform = new PlatformApi({ apiURI });
   let first: Awaited<ReturnType<typeof platform.createTemporaryApp>>["app"];
   let second: Awaited<ReturnType<typeof platform.createTemporaryApp>>["app"];
 
@@ -30,8 +31,16 @@ describe("disposable Instant data apps", () => {
   });
 
   it("keeps records isolated and supports full admin CRUD", async () => {
-    const firstDb = init({ appId: first.id, adminToken: first.adminToken });
-    const secondDb = init({ appId: second.id, adminToken: second.adminToken });
+    const firstDb = init({
+      apiURI,
+      appId: first.id,
+      adminToken: first.adminToken,
+    });
+    const secondDb = init({
+      apiURI,
+      appId: second.id,
+      adminToken: second.adminToken,
+    });
     const noteId = id();
     const now = new Date().toISOString();
     await firstDb.transact(
@@ -54,7 +63,11 @@ describe("disposable Instant data apps", () => {
   });
 
   it("creates a query-based saved view without the legacy entity field", async () => {
-    const db = init({ appId: second.id, adminToken: second.adminToken });
+    const db = init({
+      apiURI,
+      appId: second.id,
+      adminToken: second.adminToken,
+    });
     const viewId = id();
     const now = new Date().toISOString();
     await db.transact(
@@ -73,6 +86,7 @@ describe("disposable Instant data apps", () => {
 
   it("runs the generic query and atomic transaction contracts end to end", async () => {
     const db = init({
+      apiURI,
       appId: first.id,
       adminToken: first.adminToken,
       useDateObjects: true,
@@ -164,6 +178,7 @@ describe("disposable Instant data apps", () => {
 
   it("plans and pushes an additive schema change with an app-scoped admin token", async () => {
     const scopedPlatform = new PlatformApi({
+      apiURI,
       auth: { token: first.adminToken },
     });
     const proposed = i.schema({

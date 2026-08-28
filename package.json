@@ -16,6 +16,8 @@
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "instant:migrate": "tsx scripts/instant-migration.ts",
+    "instant:self-host:smoke": "node ops/instant/healthcheck.mjs",
     "mcp:smoke": "node scripts/mcp-smoke.mjs",
     "oauth:smoke": "node scripts/oauth-smoke.mjs"
   },
@@ -51,6 +53,7 @@
     "instant-cli": "^1.0.61",
     "jsdom": "^30.0.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.12",
     "typescript": "^5",
     "vitest": "^4.1.10"
   },

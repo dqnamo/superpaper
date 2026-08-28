@@ -1,0 +1,31 @@
+# db-api
+WAL_HISTORY_STORAGE=pg
+DATABASE_URL=postgresql://instant:REPLACE@postgres.railway.internal:5432/instant?sslmode=disable
+CONNECTION_POOL_SIZE=20
+INSTANT_BACKEND_URL=https://db-api.example.com
+INSTANT_DASHBOARD_URL=https://db-dash.example.com
+INSTANT_SUPERUSER_EMAIL=you@example.com
+PORT=8888
+
+# Cloudflare R2 (use the S3 API endpoint for both endpoints)
+AWS_ACCESS_KEY_ID=REPLACE
+AWS_SECRET_ACCESS_KEY=REPLACE
+AWS_REGION=auto
+S3_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com
+S3_PUBLIC_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com
+S3_BUCKET=projectpaper-instant
+
+# Cloudflare Email
+INSTANT_EMAIL_PROVIDER=cloudflare
+CLOUDFLARE_ACCOUNT_ID=REPLACE
+CLOUDFLARE_EMAIL_API_TOKEN=REPLACE
+INSTANT_EMAIL_REPLY_TO=help@example.com
+INSTANT_DASHBOARD_EMAIL_SENDER_NAME=Projectpaper
+INSTANT_DASHBOARD_EMAIL_SENDER_EMAIL=login@example.com
+INSTANT_APP_EMAIL_SENDER_NAME=Projectpaper
+INSTANT_APP_EMAIL_SENDER_EMAIL=login@example.com
+INSTANT_TEAM_EMAIL_SENDER_NAME=Projectpaper
+INSTANT_TEAM_EMAIL_SENDER_EMAIL=login@example.com
+
+# db-dash
+INSTANT_BACKEND_URL=https://db-api.example.com

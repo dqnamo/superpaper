@@ -19,6 +19,14 @@ function localEnv(name) {
   return quoted ? quoted[2] : raw;
 }
 
+function optionalLocalEnv(name, fallback) {
+  try {
+    return localEnv(name);
+  } catch {
+    return fallback;
+  }
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -35,6 +43,7 @@ const resource = `${origin}/mcp`;
 const redirectUri = "https://example.com/projectpaper-oauth-smoke";
 const email = process.env.SMOKE_USER_EMAIL ?? "jp@interface.london";
 const control = init({
+  apiURI: optionalLocalEnv("INSTANT_API_URI", "https://api.instantdb.com"),
   appId: localEnv("NEXT_PUBLIC_INSTANT_APP_ID"),
   adminToken: localEnv("INSTANT_APP_ADMIN_TOKEN"),
 });

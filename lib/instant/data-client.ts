@@ -1,9 +1,10 @@
 "use client";
 
 import { init } from "@instantdb/react";
+import { browserInstantConfig } from "./config";
 
 function initializeDataClient(appId: string) {
-  return init({ appId, useDateObjects: true });
+  return init({ appId, useDateObjects: true, ...browserInstantConfig() });
 }
 
 export type DataClient = ReturnType<typeof initializeDataClient>;

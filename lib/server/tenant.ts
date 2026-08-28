@@ -59,6 +59,7 @@ function resolvedTenant(record: DataAppRecord): Tenant | undefined {
 /** Idempotently convert v1 filter-builder rows after adding the query field. */
 async function migrateLegacyViews(tenant: Tenant): Promise<void> {
   const db = init({
+    apiURI: getServerEnv().INSTANT_API_URI,
     appId: tenant.appId,
     adminToken: tenant.adminToken,
     useDateObjects: true,
@@ -196,6 +197,7 @@ export async function tenantDb(userId: string) {
   // covers long-lived MCP tokens whose owners have not reopened the web app.
   const tenant = await ensureTenant(userId);
   return init({
+    apiURI: getServerEnv().INSTANT_API_URI,
     appId: tenant.appId,
     adminToken: tenant.adminToken,
     useDateObjects: true,

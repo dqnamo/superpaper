@@ -6,6 +6,7 @@ import { getServerEnv } from "./env";
 export function controlDb() {
   const env = getServerEnv();
   return init({
+    apiURI: env.INSTANT_API_URI,
     appId: env.NEXT_PUBLIC_INSTANT_APP_ID,
     adminToken: env.INSTANT_APP_ADMIN_TOKEN,
     schema,

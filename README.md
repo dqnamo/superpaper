@@ -28,6 +28,9 @@ The required environment values are:
 ```dotenv
 NEXT_PUBLIC_INSTANT_APP_ID=
 INSTANT_APP_ADMIN_TOKEN=
+INSTANT_API_URI=https://api.instantdb.com
+NEXT_PUBLIC_INSTANT_API_URI=https://api.instantdb.com
+NEXT_PUBLIC_INSTANT_WEBSOCKET_URI=wss://api.instantdb.com/runtime/session
 INSTANT_PLATFORM_TOKEN=
 DATA_APP_ENCRYPTION_KEY=
 OAUTH_TOKEN_PEPPER=
@@ -50,6 +53,9 @@ SMOKE_USER_EMAIL=... pnpm oauth:smoke # production OAuth + MCP flow
 ```
 
 The integration suite creates two temporary Instant apps, which Instant automatically expires. Production provisioning creates one long-lived app per account.
+
+Self-hosted InstantDB deployment, R2, migration, and rollback instructions live
+in [`ops/instant/README.md`](ops/instant/README.md).
 
 ## OAuth and MCP
 

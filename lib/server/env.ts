@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 
 const serverEnvSchema = z.object({
+  INSTANT_API_URI: z.url().default("https://api.instantdb.com"),
   NEXT_PUBLIC_INSTANT_APP_ID: z.string().uuid(),
   INSTANT_APP_ADMIN_TOKEN: z.string().min(1),
   INSTANT_PLATFORM_TOKEN: z.string().min(1),

@@ -22,6 +22,7 @@ test("the authenticated browser client can query and transact directly", async (
   let findSynced: () => Promise<string | undefined>;
   let deleteSynced: (recordId: string) => Promise<void>;
   const productionEmail = process.env.PRODUCTION_SMOKE_USER_EMAIL;
+  const apiURI = process.env.INSTANT_API_URI ?? "https://api.instantdb.com";
 
   if (productionEmail) {
     const origin = "https://projectpaper-hyperaide.vercel.app";
@@ -31,6 +32,7 @@ test("the authenticated browser client can query and transact directly", async (
       throw new Error("Control Instant credentials are required.");
     }
     const control = init({
+      apiURI,
       appId: controlAppId,
       adminToken: controlAdminToken,
     });
@@ -72,13 +74,17 @@ test("the authenticated browser client can query and transact directly", async (
         throw new Error(`Record cleanup failed: ${response.status}`);
     };
   } else {
-    const platform = new PlatformApi();
+    const platform = new PlatformApi({ apiURI });
     const { app } = await platform.createTemporaryApp({
       title: "projectpaper-browser-client",
       schema: schemaSpecToInstant(STARTER_SCHEMA),
       rules: { code: DATA_APP_PERMISSIONS },
     });
-    const admin = init({ appId: app.id, adminToken: app.adminToken });
+    const admin = init({
+      apiURI,
+      appId: app.id,
+      adminToken: app.adminToken,
+    });
     appId = app.id;
     refreshToken = await admin.auth.createToken({
       email: `browser-${id()}@projectpaper.test`,

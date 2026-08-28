@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!!node_modules",
+      "!!.context",
       "!!.next",
       "!!playwright-report",
       "!!test-results"
