@@ -7,8 +7,8 @@ Cloudflare Email sends magic codes.
 ## Pinned fork and images
 
 - Fork: `https://github.com/dqnamo/instant`
-- Server image: `ghcr.io/dqnamo/instant-server:<commit-sha>`
-- Dashboard image: `ghcr.io/dqnamo/instant-dashboard:<commit-sha>`
+- Server image: `ghcr.io/dqnamo/instant-server:0ac96bae80b4215cdf0353a6afc6658e20d04230`
+- Dashboard image: `ghcr.io/dqnamo/instant-dashboard:0ac96bae80b4215cdf0353a6afc6658e20d04230`
 - PostgreSQL image: `ghcr.io/instantdb/postgresql:postgresql-17-pg-hint-plan`
 
 Never deploy `latest`. Pin both Instant images to the same successful workflow
