@@ -149,7 +149,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return (
       <main className="grid min-h-screen place-items-center p-6">
         <div className="max-w-md rounded-xl border border-red-7 bg-red-3 p-5">
-          <h1 className="font-semibold">Projectpaper could not start</h1>
+          <h1 className="font-semibold">Superpaper could not start</h1>
           <p className="mt-2 text-sm text-red-10">{error}</p>
           <button
             type="button"

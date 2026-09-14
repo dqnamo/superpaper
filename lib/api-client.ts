@@ -1,5 +1,5 @@
 /**
- * Call a Projectpaper API route with the caller's control-app refresh token.
+ * Call a Superpaper API route with the caller's control-app refresh token.
  *
  * The control app authenticates the person; every route re-verifies the token
  * server side before touching a tenant.

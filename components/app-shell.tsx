@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? "schema"
       : pathname === "/settings"
         ? "settings"
-        : "Projectpaper");
+        : "Superpaper");
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -106,11 +106,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center gap-2.5 px-4">
         <div className="grid size-7 place-items-center rounded-lg bg-accent-9 font-mono text-[11px] font-bold text-white">
-          P
+          S
         </div>
-        <span className="text-sm font-semibold tracking-tight">
-          Projectpaper
-        </span>
+        <span className="text-sm font-semibold tracking-tight">Superpaper</span>
         <button
           type="button"
           className="ml-auto rounded-md p-1 text-grayscale-9 hover:bg-grayscale-3 md:hidden"

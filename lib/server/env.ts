@@ -18,7 +18,7 @@ export function getServerEnv(): ServerEnv {
     const missing = result.error.issues
       .map((issue) => issue.path.join("."))
       .join(", ");
-    throw new Error(`Projectpaper is not configured. Check: ${missing}`);
+    throw new Error(`Superpaper is not configured. Check: ${missing}`);
   }
   return result.data;
 }

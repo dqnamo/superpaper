@@ -20,7 +20,7 @@ describe("disposable Instant data apps", () => {
         async (suffix) =>
           (
             await platform.createTemporaryApp({
-              title: `projectpaper-integration-${suffix}`,
+              title: `superpaper-integration-${suffix}`,
               schema: schemaSpecToInstant(STARTER_SCHEMA),
               rules: { code: DATA_APP_PERMISSIONS },
             })

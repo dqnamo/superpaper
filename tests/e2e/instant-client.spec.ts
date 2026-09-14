@@ -24,7 +24,7 @@ test("the authenticated browser client can query and transact directly", async (
   const productionEmail = process.env.PRODUCTION_SMOKE_USER_EMAIL;
 
   if (productionEmail) {
-    const origin = "https://projectpaper-hyperaide.vercel.app";
+    const origin = "https://superpaper-hyperaide.vercel.app";
     const controlAppId = process.env.NEXT_PUBLIC_INSTANT_APP_ID;
     const controlAdminToken = process.env.INSTANT_APP_ADMIN_TOKEN;
     if (!controlAppId || !controlAdminToken) {
@@ -74,14 +74,14 @@ test("the authenticated browser client can query and transact directly", async (
   } else {
     const platform = new PlatformApi();
     const { app } = await platform.createTemporaryApp({
-      title: "projectpaper-browser-client",
+      title: "superpaper-browser-client",
       schema: schemaSpecToInstant(STARTER_SCHEMA),
       rules: { code: DATA_APP_PERMISSIONS },
     });
     const admin = init({ appId: app.id, adminToken: app.adminToken });
     appId = app.id;
     refreshToken = await admin.auth.createToken({
-      email: `browser-${id()}@projectpaper.test`,
+      email: `browser-${id()}@superpaper.test`,
     });
     findSynced = async () => {
       const result = await admin.query({ notes: {} });

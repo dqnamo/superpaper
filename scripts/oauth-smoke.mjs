@@ -29,10 +29,10 @@ async function json(response) {
 }
 
 const origin = (
-  process.env.APP_ORIGIN ?? "https://projectpaper-hyperaide.vercel.app"
+  process.env.APP_ORIGIN ?? "https://superpaper-hyperaide.vercel.app"
 ).replace(/\/$/, "");
 const resource = `${origin}/mcp`;
-const redirectUri = "https://example.com/projectpaper-oauth-smoke";
+const redirectUri = "https://example.com/superpaper-oauth-smoke";
 const email = process.env.SMOKE_USER_EMAIL ?? "jp@interface.london";
 const control = init({
   appId: localEnv("NEXT_PUBLIC_INSTANT_APP_ID"),
@@ -44,7 +44,7 @@ const invalidRegistration = await fetch(`${origin}/oauth/register`, {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({
-    client_name: "Projectpaper invalid redirect smoke",
+    client_name: "Superpaper invalid redirect smoke",
     redirect_uris: ["http://agent.example/callback"],
     token_endpoint_auth_method: "none",
   }),
@@ -59,7 +59,7 @@ const registration = await json(
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      client_name: "Projectpaper production smoke",
+      client_name: "Superpaper production smoke",
       redirect_uris: [redirectUri],
       token_endpoint_auth_method: "none",
     }),
@@ -134,7 +134,7 @@ const fullAuthorization = await authorize(
 );
 const wrongAudience = await exchange(
   fullAuthorization,
-  "https://example.com/not-projectpaper",
+  "https://example.com/not-superpaper",
 );
 assert(
   wrongAudience.response.status === 400 &&
@@ -153,7 +153,7 @@ const readAuthorization = await authorize("schema:read");
 const readTokens = await exchange(readAuthorization);
 assert(readTokens.response.ok, "Read-only token exchange failed.");
 const readClient = new Client({
-  name: "projectpaper-scope-smoke",
+  name: "superpaper-scope-smoke",
   version: "0.1.0",
 });
 const readTransport = new StreamableHTTPClientTransport(new URL(resource), {
@@ -243,5 +243,5 @@ const revokedAccess = await fetch(resource, {
 assert(revokedAccess.status === 401, "Revoked access token was accepted.");
 
 console.log(
-  "Projectpaper OAuth smoke passed: registration, PKCE, audience, reuse, scopes, rotation, revocation, provisioning, and MCP.",
+  "Superpaper OAuth smoke passed: registration, PKCE, audience, reuse, scopes, rotation, revocation, provisioning, and MCP.",
 );

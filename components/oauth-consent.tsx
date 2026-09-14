@@ -61,7 +61,7 @@ export function OAuthConsent({ params }: { params: AuthorizationParams }) {
               <DatabaseIcon size={20} />
             </div>
             <div>
-              <h1 className="font-semibold">Connect to Projectpaper</h1>
+              <h1 className="font-semibold">Connect to Superpaper</h1>
               <p className="text-sm text-grayscale-10">
                 A coding agent is requesting access.
               </p>
