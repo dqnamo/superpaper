@@ -18,6 +18,10 @@ import { platformApi } from "./platform";
 
 const tenantPromises = new Map<string, Promise<Tenant>>();
 const MAX_VIEWS = 500;
+// A provisioning claim older than this is treated as abandoned (for example,
+// the server crashed mid-provision) and the next request may take it over.
+// Creating an app takes seconds, so this is far longer than a live attempt.
+const PROVISION_LEASE_MS = 5 * 60_000;
 
 type DataAppRecord = {
   id: string;
@@ -28,6 +32,8 @@ type DataAppRecord = {
   error?: string;
   clientAccessVersion?: number;
   systemSchemaVersion?: number;
+  provisionAttempt?: number;
+  updatedAt?: Date | string;
 };
 
 export type Tenant = {
@@ -79,6 +85,59 @@ async function migrateLegacyViews(tenant: Tenant): Promise<void> {
   if (transactions.length > 0) await db.transact(transactions);
 }
 
+function isLeaseExpired(record: DataAppRecord): boolean {
+  if (!record.updatedAt) return true;
+  const updatedAt = new Date(record.updatedAt).getTime();
+  return Date.now() - updatedAt > PROVISION_LEASE_MS;
+}
+
+/**
+ * Claims provisioning attempt `attempt` for a user. Each attempt has a unique
+ * claim key, so when several server instances race only one transaction
+ * commits and only that instance creates a data app.
+ */
+async function claimProvisioning(
+  recordId: string,
+  userId: string,
+  attempt: number,
+): Promise<boolean> {
+  const db = controlDb();
+  const now = new Date();
+  try {
+    await db.transact([
+      db.tx.dataAppClaims[id()].update({
+        claimKey: `${userId}:${attempt}`,
+        createdAt: now,
+      }),
+      db.tx.dataApps[recordId].update({
+        userId,
+        status: "provisioning",
+        provisionAttempt: attempt,
+        error: undefined,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForProvisioning(userId: string): Promise<Tenant> {
+  for (let poll = 0; poll < 20; poll += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const current = await findDataApp(userId);
+    const resolved = current && resolvedTenant(current);
+    if (resolved) return resolved;
+    if (current?.status === "error") break;
+  }
+  throw new HttpError(
+    503,
+    "Your private database is still being prepared. Try again in a moment.",
+  );
+}
+
 async function provision(userId: string, email?: string): Promise<Tenant> {
   const existing = await findDataApp(userId);
   const ready = existing && resolvedTenant(existing);
@@ -109,32 +168,16 @@ async function provision(userId: string, email?: string): Promise<Tenant> {
     }
     return ready;
   }
-  if (existing?.status === "provisioning") {
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      const current = await findDataApp(userId);
-      const resolved = current && resolvedTenant(current);
-      if (resolved) return resolved;
-      if (current?.status === "error") break;
-    }
-    throw new HttpError(
-      503,
-      "Your private database is still being prepared. Try again in a moment.",
-    );
+  if (existing?.status === "provisioning" && !isLeaseExpired(existing)) {
+    return waitForProvisioning(userId);
   }
 
   const db = controlDb();
   const claimId = existing?.id ?? id();
-  const now = new Date();
-  await db.transact(
-    db.tx.dataApps[claimId].update({
-      userId,
-      status: "provisioning",
-      error: undefined,
-      createdAt: now,
-      updatedAt: now,
-    }),
-  );
+  const attempt = (existing?.provisionAttempt ?? 0) + 1;
+  if (!(await claimProvisioning(claimId, userId, attempt))) {
+    return waitForProvisioning(userId);
+  }
 
   try {
     const { app } = await platformApi().createApp({

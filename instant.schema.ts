@@ -8,10 +8,15 @@ const schema = i.schema({
       encryptedAdminToken: i.string().optional(),
       clientAccessVersion: i.number().optional(),
       systemSchemaVersion: i.number().optional(),
+      provisionAttempt: i.number().optional(),
       status: i.string().indexed(),
       error: i.string().optional(),
       createdAt: i.date().indexed(),
       updatedAt: i.date().indexed(),
+    }),
+    dataAppClaims: i.entity({
+      claimKey: i.string().unique().indexed(),
+      createdAt: i.date().indexed(),
     }),
     schemaPlans: i.entity({
       planId: i.string().unique().indexed(),
