@@ -1,12 +1,12 @@
 import "server-only";
-import { id, init } from "@instantdb/admin";
+import { id, init } from "@superlayer/admin";
+import { schemaSpecToSuperlayer, viewsOnlySchema } from "@/lib/schema/compiler";
+import { STARTER_SCHEMA } from "@/lib/schema/starter";
+import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
 import {
   DATA_APP_PERMISSIONS,
   DATA_APP_PERMISSIONS_VERSION,
-} from "@/lib/instant/data-permissions";
-import { schemaSpecToInstant, viewsOnlySchema } from "@/lib/schema/compiler";
-import { STARTER_SCHEMA } from "@/lib/schema/starter";
-import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
+} from "@/lib/superlayer/data-permissions";
 import {
   legacyViewQuery,
   VIEWS_ENTITY,
@@ -182,7 +182,7 @@ async function provision(userId: string, email?: string): Promise<Tenant> {
   try {
     const { app } = await platformApi().createApp({
       title: `Projectpaper — ${email ?? userId}`,
-      schema: schemaSpecToInstant(STARTER_SCHEMA),
+      schema: schemaSpecToSuperlayer(STARTER_SCHEMA),
       perms: DATA_APP_PERMISSIONS,
     });
     const encryptedAdminToken = encryptSecret(

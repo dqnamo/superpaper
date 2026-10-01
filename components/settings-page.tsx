@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
-import { instant } from "@/lib/instant/client";
+import { superlayer } from "@/lib/superlayer/client";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 import { Badge, Spinner } from "./ui/status";
@@ -118,7 +118,7 @@ export function SettingsPage({
         MCP & account
       </h1>
       <p className="mt-1 text-sm text-grayscale-10">
-        Connect an OAuth-capable coding agent without sharing your Instant
+        Connect an OAuth-capable coding agent without sharing your Superlayer
         credentials.
       </p>
       <section className="mt-8 rounded-xl border border-grayscale-4 bg-grayscale-2 p-5">
@@ -274,7 +274,7 @@ export function SettingsPage({
         <Button
           className="mt-5"
           variant="secondary"
-          onClick={() => instant.auth.signOut()}
+          onClick={() => superlayer.auth.signOut()}
         >
           <SignOutIcon size={15} />
           Sign out

@@ -6,7 +6,7 @@ import { normalizeDataQuery, prepareDataTransaction } from "./data-service";
 const NOTE_ID = "00000000-0000-4000-8000-000000000001";
 const TAG_ID = "00000000-0000-4000-8000-000000000002";
 
-describe("generic InstantQL queries", () => {
+describe("generic SuperQL queries", () => {
   it("adds a safe top-level limit and preserves nested relationship queries", () => {
     expect(
       normalizeDataQuery(STARTER_SCHEMA, {
@@ -46,7 +46,7 @@ describe("generic InstantQL queries", () => {
     ],
     [
       { notes: { $: { where: { title: { $regex: "A" } } } } },
-      /not a supported InstantQL operator/,
+      /not a supported SuperQL operator/,
     ],
     [{ notes: { $: { limit: 101 } } }, /between 1 and 100/],
   ])("rejects unsafe or invalid query shapes", (query, message) => {

@@ -1,5 +1,5 @@
 import "server-only";
-import type { User } from "@instantdb/admin";
+import type { User } from "@superlayer/admin";
 import {
   normalizeHeadlessEmail,
   normalizeMagicCode,

@@ -1,18 +1,18 @@
-import { id, init } from "@instantdb/admin";
-import { PlatformApi } from "@instantdb/platform";
 import { expect, test } from "@playwright/test";
-import { DATA_APP_PERMISSIONS } from "../../lib/instant/data-permissions";
-import { schemaSpecToInstant } from "../../lib/schema/compiler";
+import { id, init } from "@superlayer/admin";
+import { PlatformApi } from "@superlayer/platform";
+import { schemaSpecToSuperlayer } from "../../lib/schema/compiler";
 import { STARTER_SCHEMA } from "../../lib/schema/starter";
+import { DATA_APP_PERMISSIONS } from "../../lib/superlayer/data-permissions";
 
 test("the authenticated browser client can query and transact directly", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "One browser is sufficient.");
   test.skip(
-    !process.env.INSTANT_PLATFORM_TOKEN ||
-      process.env.INSTANT_PLATFORM_TOKEN === "e2e",
-    "Requires a real Instant platform token.",
+    !process.env.SUPERLAYER_PLATFORM_TOKEN ||
+      process.env.SUPERLAYER_PLATFORM_TOKEN === "e2e",
+    "Requires a real Superlayer platform token.",
   );
   test.setTimeout(60_000);
 
@@ -21,14 +21,15 @@ test("the authenticated browser client can query and transact directly", async (
   let refreshToken: string;
   let findSynced: () => Promise<string | undefined>;
   let deleteSynced: (recordId: string) => Promise<void>;
+  let cleanup = async () => {};
   const productionEmail = process.env.PRODUCTION_SMOKE_USER_EMAIL;
 
   if (productionEmail) {
     const origin = "https://projectpaper-hyperaide.vercel.app";
-    const controlAppId = process.env.NEXT_PUBLIC_INSTANT_APP_ID;
-    const controlAdminToken = process.env.INSTANT_APP_ADMIN_TOKEN;
+    const controlAppId = process.env.NEXT_PUBLIC_SUPERLAYER_APP_ID;
+    const controlAdminToken = process.env.SUPERLAYER_APP_ADMIN_TOKEN;
     if (!controlAppId || !controlAdminToken) {
-      throw new Error("Control Instant credentials are required.");
+      throw new Error("Control Superlayer credentials are required.");
     }
     const control = init({
       appId: controlAppId,
@@ -72,12 +73,18 @@ test("the authenticated browser client can query and transact directly", async (
         throw new Error(`Record cleanup failed: ${response.status}`);
     };
   } else {
-    const platform = new PlatformApi();
-    const { app } = await platform.createTemporaryApp({
-      title: "projectpaper-browser-client",
-      schema: schemaSpecToInstant(STARTER_SCHEMA),
-      rules: { code: DATA_APP_PERMISSIONS },
+    // Superlayer has no temporary apps, so provision a real one and delete it.
+    const platform = new PlatformApi({
+      auth: { token: process.env.SUPERLAYER_PLATFORM_TOKEN ?? "" },
     });
+    const { app } = await platform.createApp({
+      title: "projectpaper-browser-client",
+      schema: schemaSpecToSuperlayer(STARTER_SCHEMA),
+      perms: DATA_APP_PERMISSIONS,
+    });
+    cleanup = async () => {
+      await platform.deleteApp(app.id);
+    };
     const admin = init({ appId: app.id, adminToken: app.adminToken });
     appId = app.id;
     refreshToken = await admin.auth.createToken({
@@ -99,19 +106,23 @@ test("the authenticated browser client can query and transact directly", async (
     probeTitle,
   });
 
-  await page.goto(`/e2e-test?${params}`);
-  await expect(page.getByText("Instant client CRUD passed")).toBeVisible({
-    timeout: 45_000,
-  });
-  let syncedId: string | undefined;
-  await expect
-    .poll(
-      async () => {
-        syncedId = await findSynced();
-        return syncedId ? 1 : 0;
-      },
-      { timeout: 20_000 },
-    )
-    .toBe(1);
-  if (syncedId) await deleteSynced(syncedId);
+  try {
+    await page.goto(`/e2e-test?${params}`);
+    await expect(page.getByText("Superlayer client CRUD passed")).toBeVisible({
+      timeout: 45_000,
+    });
+    let syncedId: string | undefined;
+    await expect
+      .poll(
+        async () => {
+          syncedId = await findSynced();
+          return syncedId ? 1 : 0;
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(1);
+    if (syncedId) await deleteSynced(syncedId);
+  } finally {
+    await cleanup();
+  }
 });

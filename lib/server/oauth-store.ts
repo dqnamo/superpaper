@@ -1,7 +1,7 @@
 import "server-only";
-import { id } from "@instantdb/admin";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
+import { id } from "@superlayer/admin";
 import { PROJECTPAPER_API_KEY_SCOPES } from "@/lib/api-keys/core";
 import {
   isScopeSubset,

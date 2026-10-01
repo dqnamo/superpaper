@@ -6,12 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const signInWithToken = vi.fn(async () => ({}));
 const dataClient = { auth: { signInWithToken } };
 
-vi.mock("@/lib/instant/client", () => ({
-  instant: {
+vi.mock("@/lib/superlayer/client", () => ({
+  superlayer: {
     useAuth: () => ({
       isLoading: false,
       error: undefined,
-      // A fresh object every call, matching what Instant's hook does.
+      // A fresh object every call, matching what Superlayer's hook does.
       user: {
         id: "control-user",
         email: "reader@example.com",
@@ -20,7 +20,7 @@ vi.mock("@/lib/instant/client", () => ({
     }),
   },
 }));
-vi.mock("@/lib/instant/data-client", () => ({
+vi.mock("@/lib/superlayer/data-client", () => ({
   createDataClient: () => dataClient,
 }));
 

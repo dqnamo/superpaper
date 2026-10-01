@@ -3,3 +3,12 @@ allowBuilds:
   msgpackr-extract: false
   sharp: false
   unrs-resolver: false
+minimumReleaseAgeExclude:
+  - '@superlayer/admin@2.0.1'
+  - '@superlayer/cli@2.0.1'
+  - '@superlayer/core@2.0.1'
+  - '@superlayer/platform@2.0.1'
+  - '@superlayer/react-common@2.0.1'
+  - '@superlayer/react@2.0.1'
+  - '@superlayer/version@2.0.1'
+  - '@superlayer/webhooks@2.0.1'

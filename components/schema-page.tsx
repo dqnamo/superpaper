@@ -112,7 +112,7 @@ export function SchemaPage({
             Shape your database
           </h1>
           <p className="mt-1 max-w-xl text-sm leading-6 text-grayscale-10">
-            Entities become pages in the sidebar. Preview every Instant
+            Entities become pages in the sidebar. Preview every Superlayer
             migration before it changes your data.
           </p>
         </div>
@@ -513,7 +513,7 @@ export function SchemaPage({
                   ))
                 ) : (
                   <li className="text-sm text-grayscale-10">
-                    Instant found no changes.
+                    Superlayer found no changes.
                   </li>
                 )}
               </ol>
