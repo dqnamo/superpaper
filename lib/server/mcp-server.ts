@@ -105,7 +105,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "Query data",
       description:
-        "Run a validated InstantQL query over up to five entities. Call schema_get first when you do not know the entity fields or relationship labels. Supports nested relationships, field selection, filters, indexed sorting, and top-level pagination; returns results under data.",
+        "Run a validated SuperQL query over up to five entities. Call schema_get first when you do not know the entity fields or relationship labels. Supports nested relationships, field selection, filters, indexed sorting, and top-level pagination; returns results under data.",
       inputSchema: dataQueryInputSchema,
       annotations: { readOnlyHint: true },
     },
@@ -135,7 +135,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "List saved views",
       description:
-        "List every saved view with its parameterized InstantQL query.",
+        "List every saved view with its parameterized SuperQL query.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -172,7 +172,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "Create a saved view",
       description:
-        "Save a parameterized InstantQL query over one entity. Use {$param: 'system.today.start'} or {$param: 'input.name'} as complete JSON values. Input defaults belong in parameters.",
+        "Save a parameterized SuperQL query over one entity. Use {$param: 'system.today.start'} or {$param: 'input.name'} as complete JSON values. Input defaults belong in parameters.",
       inputSchema: viewCreateSchema,
     },
     async (input) => {

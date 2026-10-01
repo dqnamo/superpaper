@@ -1,10 +1,10 @@
-import { errorResponse, requireInstantUser } from "@/lib/server/control";
+import { errorResponse, requireSuperlayerUser } from "@/lib/server/control";
 import { linkRecords } from "@/lib/server/record-service";
 import { getLiveSchema } from "@/lib/server/schema-service";
 
 export async function POST(request: Request) {
   try {
-    const user = await requireInstantUser(request);
+    const user = await requireSuperlayerUser(request);
     const body = await request.json();
     const schema = await getLiveSchema(user.id);
     return Response.json(
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const user = await requireInstantUser(request);
+    const user = await requireSuperlayerUser(request);
     const body = await request.json();
     const schema = await getLiveSchema(user.id);
     return Response.json(

@@ -2,9 +2,9 @@ import "server-only";
 import { z } from "zod";
 
 const serverEnvSchema = z.object({
-  NEXT_PUBLIC_INSTANT_APP_ID: z.string().uuid(),
-  INSTANT_APP_ADMIN_TOKEN: z.string().min(1),
-  INSTANT_PLATFORM_TOKEN: z.string().min(1),
+  NEXT_PUBLIC_SUPERLAYER_APP_ID: z.string().uuid(),
+  SUPERLAYER_APP_ADMIN_TOKEN: z.string().min(1),
+  SUPERLAYER_PLATFORM_TOKEN: z.string().min(1),
   DATA_APP_ENCRYPTION_KEY: z.string().min(1),
   OAUTH_TOKEN_PEPPER: z.string().min(16),
   APP_ORIGIN: z.string().url(),

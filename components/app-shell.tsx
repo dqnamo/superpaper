@@ -14,7 +14,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
-import { instant } from "@/lib/instant/client";
+import { superlayer } from "@/lib/superlayer/client";
 import { useViews } from "@/lib/views/client";
 import { ViewDialog } from "./view-dialog";
 import { useWorkspace } from "./workspace-provider";
@@ -202,7 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="rounded-md p-1.5 text-grayscale-9 hover:bg-grayscale-3 hover:text-grayscale-12"
             onClick={async () => {
               await dataClient.auth.signOut().catch(() => undefined);
-              await instant.auth.signOut();
+              await superlayer.auth.signOut();
             }}
           >
             <SignOutIcon size={15} />

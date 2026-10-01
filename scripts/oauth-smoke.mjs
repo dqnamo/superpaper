@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { init } from "@instantdb/admin";
 import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { init } from "@superlayer/admin";
 
 function localEnv(name) {
   if (process.env[name]) return process.env[name];
@@ -35,10 +35,10 @@ const resource = `${origin}/mcp`;
 const redirectUri = "https://example.com/projectpaper-oauth-smoke";
 const email = process.env.SMOKE_USER_EMAIL ?? "jp@interface.london";
 const control = init({
-  appId: localEnv("NEXT_PUBLIC_INSTANT_APP_ID"),
-  adminToken: localEnv("INSTANT_APP_ADMIN_TOKEN"),
+  appId: localEnv("NEXT_PUBLIC_SUPERLAYER_APP_ID"),
+  adminToken: localEnv("SUPERLAYER_APP_ADMIN_TOKEN"),
 });
-const instantRefreshToken = await control.auth.createToken({ email });
+const superlayerRefreshToken = await control.auth.createToken({ email });
 
 const invalidRegistration = await fetch(`${origin}/oauth/register`, {
   method: "POST",
@@ -76,7 +76,7 @@ async function authorize(scope) {
     await fetch(`${origin}/api/oauth/authorize`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${instantRefreshToken}`,
+        authorization: `Bearer ${superlayerRefreshToken}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({

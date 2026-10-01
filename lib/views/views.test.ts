@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  instantSchemaToSpec,
-  schemaSpecToInstant,
+  schemaSpecToSuperlayer,
+  superlayerSchemaToSpec,
   viewsOnlySchema,
 } from "@/lib/schema/compiler";
 import { normalizeSchemaSpec, VIEWS_ENTITY } from "@/lib/schema/spec";
@@ -32,7 +32,7 @@ function view(overrides: Partial<ViewSpec> = {}): ViewSpec {
 
 describe("views in the compiled schema", () => {
   it("declares the views entity on every compile so an overwrite push keeps it", () => {
-    const compiled = schemaSpecToInstant(STARTER_SCHEMA) as unknown as {
+    const compiled = schemaSpecToSuperlayer(STARTER_SCHEMA) as unknown as {
       entities: Record<string, { attrs: Record<string, unknown> }>;
     };
     expect(Object.keys(compiled.entities)).toContain(VIEWS_ENTITY);
@@ -40,8 +40,8 @@ describe("views in the compiled schema", () => {
   });
 
   it("hides the views entity from the editable schema", () => {
-    const roundTripped = instantSchemaToSpec(
-      schemaSpecToInstant(STARTER_SCHEMA),
+    const roundTripped = superlayerSchemaToSpec(
+      schemaSpecToSuperlayer(STARTER_SCHEMA),
     );
     expect(roundTripped.entities.map((entity) => entity.name)).not.toContain(
       VIEWS_ENTITY,

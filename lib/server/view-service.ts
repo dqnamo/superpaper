@@ -1,5 +1,5 @@
 import "server-only";
-import { id } from "@instantdb/admin";
+import { id } from "@superlayer/admin";
 import { resolveViewQuery } from "@/lib/views/query-template";
 import {
   parseViewRecord,

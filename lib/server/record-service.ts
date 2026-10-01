@@ -1,5 +1,5 @@
 import "server-only";
-import { id } from "@instantdb/admin";
+import { id } from "@superlayer/admin";
 import {
   assertSortable,
   combineClauses,

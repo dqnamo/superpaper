@@ -33,7 +33,7 @@ vi.mock("@/lib/security/crypto", () => ({
 type Row = Record<string, unknown> & { id: string };
 type Op = { entity: string; recordId: string; values: Record<string, unknown> };
 
-/** In-memory control app that enforces the unique `claimKey` like Instant. */
+/** In-memory control app that enforces the unique `claimKey` like Superlayer. */
 function memoryDb() {
   const tables: Record<string, Map<string, Row>> = {
     dataApps: new Map(),

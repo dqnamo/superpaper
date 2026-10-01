@@ -39,9 +39,9 @@ export const sortSpecSchema = z.object({
 export class FilterValidationError extends Error {}
 
 /**
- * Translate validated filters into InstantQL `where` clauses.
+ * Translate validated filters into SuperQL `where` clauses.
  *
- * Instant can only apply comparison operators to indexed attributes, so
+ * Superlayer can only apply comparison operators to indexed attributes, so
  * anything beyond an equality check against an unindexed field is rejected
  * here rather than silently returning the wrong rows.
  */

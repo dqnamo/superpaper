@@ -1,4 +1,4 @@
-import { i } from "@instantdb/react";
+import { i } from "@superlayer/react";
 
 const schema = i.schema({
   entities: {

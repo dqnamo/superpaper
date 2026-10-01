@@ -1,8 +1,8 @@
 import "server-only";
-import { id } from "@instantdb/admin";
+import { id } from "@superlayer/admin";
 import {
-  instantSchemaToSpec,
-  schemaSpecToInstant,
+  schemaSpecToSuperlayer,
+  superlayerSchemaToSpec,
 } from "@/lib/schema/compiler";
 import { schemaFingerprint } from "@/lib/schema/fingerprint";
 import { assertPlanCurrent } from "@/lib/schema/plan";
@@ -21,7 +21,7 @@ const PLAN_TTL_MS = 10 * 60 * 1000;
 export async function getLiveSchema(userId: string): Promise<SchemaSpec> {
   const tenant = await resolveTenant(userId);
   const { schema } = await platformApi().getSchema(tenant.appId);
-  return instantSchemaToSpec(schema);
+  return superlayerSchemaToSpec(schema);
 }
 
 export async function createSchemaPlan(
@@ -38,7 +38,7 @@ export async function createSchemaPlan(
       `${rename.from}:${rename.to}` as `${string}.${string}:${string}.${string}`,
   );
   const apiPlan = await platformApi().planSchemaPush(tenant.appId, {
-    schema: schemaSpecToInstant(proposedSchema),
+    schema: schemaSpecToSuperlayer(proposedSchema),
     overwrite: true,
     renames: renameCommands,
   });
@@ -114,14 +114,14 @@ export async function applySchemaPlan(
       `${rename.from}:${rename.to}` as `${string}.${string}:${string}.${string}`,
   );
   const pushed = await platformApi().schemaPush(tenant.appId, {
-    schema: schemaSpecToInstant(proposedSchema),
+    schema: schemaSpecToSuperlayer(proposedSchema),
     overwrite: true,
     renames: renameCommands,
   });
   if (pushed.summary.errorCount > 0) {
     throw new HttpError(
       409,
-      "Instant could not apply every schema step.",
+      "Superlayer could not apply every schema step.",
       pushed.summary.erroredSteps,
     );
   }

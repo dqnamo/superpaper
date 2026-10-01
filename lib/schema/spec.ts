@@ -13,7 +13,7 @@ export const FIELD_TYPES = [
  *
  * User-authored identifiers must start with a letter, so this name can never
  * collide with an entity somebody creates through the schema builder or MCP.
- * It is injected when compiling a schema for Instant and stripped when reading
+ * It is injected when compiling a schema for Superlayer and stripped when reading
  * one back, so it never appears in a `SchemaSpec`.
  */
 export const VIEWS_ENTITY = "_views";
