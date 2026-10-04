@@ -47,9 +47,9 @@ export function AuthScreen({
       <section className="hidden border-r border-grayscale-4 bg-grayscale-2 p-12 lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-3">
           <div className="grid size-9 place-items-center rounded-xl bg-accent-9 font-mono text-sm font-bold text-white">
-            P
+            S
           </div>
-          <span className="font-semibold">Projectpaper</span>
+          <span className="font-semibold">Superpaper</span>
         </div>
         <div className="max-w-xl">
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-accent-10">
@@ -72,9 +72,9 @@ export function AuthScreen({
         <form onSubmit={submit} className="w-full max-w-sm">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
             <div className="grid size-9 place-items-center rounded-xl bg-accent-9 font-mono text-sm font-bold text-white">
-              P
+              S
             </div>
-            <span className="font-semibold">Projectpaper</span>
+            <span className="font-semibold">Superpaper</span>
           </div>
           <h2 className="text-2xl font-semibold tracking-tight">
             {sent ? "Check your inbox" : "Welcome back"}

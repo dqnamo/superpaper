@@ -124,7 +124,7 @@ export function SettingsPage({
       <section className="mt-8 rounded-xl border border-grayscale-4 bg-grayscale-2 p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-semibold">Projectpaper MCP</h2>
+            <h2 className="font-semibold">Superpaper MCP</h2>
             <p className="mt-1 text-sm text-grayscale-10">
               OAuth 2.1 or API key · Streamable HTTP
             </p>
@@ -173,7 +173,7 @@ export function SettingsPage({
               <KeyIcon size={17} /> API keys
             </h2>
             <p className="mt-1 text-sm leading-6 text-grayscale-10">
-              Permanent bearer credentials for MCP and future Projectpaper APIs
+              Permanent bearer credentials for MCP and future Superpaper APIs
               and SDKs. Keys have full access and remain active until revoked.
             </p>
           </div>

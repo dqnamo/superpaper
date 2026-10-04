@@ -4,11 +4,11 @@ import {
   requireBearerAuth,
 } from "@modelcontextprotocol/server";
 import { getServerEnv } from "@/lib/server/env";
-import { createProjectpaperMcpServer } from "@/lib/server/mcp-server";
+import { createSuperpaperMcpServer } from "@/lib/server/mcp-server";
 import { verifyMcpAccessToken } from "@/lib/server/oauth-store";
 
 const handler = createMcpHandler(
-  (context) => createProjectpaperMcpServer(context.authInfo),
+  (context) => createSuperpaperMcpServer(context.authInfo),
   { legacy: "stateless", responseMode: "auto" },
 );
 

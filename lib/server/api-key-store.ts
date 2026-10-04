@@ -3,7 +3,7 @@ import { id } from "@superlayer/admin";
 import {
   apiKeyHint,
   formatApiKey,
-  isProjectpaperApiKey,
+  isSuperpaperApiKey,
 } from "@/lib/api-keys/core";
 import { hashToken, randomToken } from "@/lib/security/crypto";
 import { controlDb, HttpError } from "./control";
@@ -28,6 +28,7 @@ export type ApiKeySummary = {
 
 function apiKeyHash(key: string): string {
   return hashToken(
+    // Pre-rename domain separator; changing it would invalidate every stored key.
     `projectpaper-api-key:${key}`,
     getServerEnv().OAUTH_TOKEN_PEPPER,
   );
@@ -104,7 +105,7 @@ export async function revokeApiKey(userId: string, apiKeyId: string) {
 export async function verifyApiKey(
   key: string,
 ): Promise<{ id: string; userId: string } | undefined> {
-  if (!isProjectpaperApiKey(key)) return;
+  if (!isSuperpaperApiKey(key)) return;
   const result = await controlDb().query({
     apiKeys: { $: { where: { keyHash: apiKeyHash(key) }, limit: 1 } },
   });

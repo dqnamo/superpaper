@@ -26,7 +26,7 @@ import {
 function identity(auth: AuthInfo | undefined): string {
   const userId = auth?.extra?.userId;
   if (typeof userId !== "string")
-    throw new Error("Authenticated Projectpaper user is missing.");
+    throw new Error("Authenticated Superpaper user is missing.");
   return userId;
 }
 
@@ -40,9 +40,9 @@ function result(value: unknown) {
   };
 }
 
-export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
+export function createSuperpaperMcpServer(auth: AuthInfo | undefined) {
   const server = new McpServer(
-    { name: "projectpaper", version: "0.1.0" },
+    { name: "superpaper", version: "0.1.0" },
     { capabilities: { tools: {} } },
   );
 
@@ -51,7 +51,7 @@ export function createProjectpaperMcpServer(auth: AuthInfo | undefined) {
     {
       title: "Get schema",
       description:
-        "Return the live Projectpaper schema for the authenticated user.",
+        "Return the live Superpaper schema for the authenticated user.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },

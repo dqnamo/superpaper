@@ -24,7 +24,7 @@ describe.skipIf(!platformToken)("disposable Superlayer data apps", () => {
         async (suffix) =>
           (
             await platform.createApp({
-              title: `projectpaper-integration-${suffix}`,
+              title: `superpaper-integration-${suffix}`,
               schema: schemaSpecToSuperlayer(STARTER_SCHEMA),
               perms: DATA_APP_PERMISSIONS,
             })

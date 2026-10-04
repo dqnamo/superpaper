@@ -1,8 +1,8 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createProjectpaperMcpServer } from "./mcp-server";
+import { createSuperpaperMcpServer } from "./mcp-server";
 
-describe("Projectpaper MCP tools", () => {
+describe("Superpaper MCP tools", () => {
   const closeables: { close(): Promise<void> }[] = [];
 
   afterEach(async () => {
@@ -12,13 +12,13 @@ describe("Projectpaper MCP tools", () => {
   it("advertises the generic data tools instead of record CRUD tools", async () => {
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
-    const server = createProjectpaperMcpServer({
+    const server = createSuperpaperMcpServer({
       token: "test-token",
       clientId: "test-client",
       scopes: ["data:write"],
       extra: { userId: "test-user" },
     });
-    const client = new Client({ name: "projectpaper-test", version: "0.1.0" });
+    const client = new Client({ name: "superpaper-test", version: "0.1.0" });
     closeables.push(client, server);
 
     await server.connect(serverTransport);

@@ -14,7 +14,7 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Projectpaper",
+  title: "Superpaper",
   description: "A personal, programmable knowledge database.",
 };
 

@@ -4,9 +4,9 @@ export function SetupScreen() {
       <section className="w-full max-w-lg rounded-2xl border border-grayscale-4 bg-grayscale-2 p-8 shadow-sm">
         <div className="mb-8 flex items-center gap-3">
           <div className="grid size-9 place-items-center rounded-xl bg-accent-9 font-mono text-sm font-bold text-white">
-            P
+            S
           </div>
-          <h1 className="text-lg font-semibold tracking-tight">Projectpaper</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Superpaper</h1>
         </div>
         <h2 className="text-2xl font-semibold tracking-tight">
           Connect the control database

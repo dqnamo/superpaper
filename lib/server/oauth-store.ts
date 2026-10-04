@@ -2,7 +2,7 @@ import "server-only";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
 import { id } from "@superlayer/admin";
-import { PROJECTPAPER_API_KEY_SCOPES } from "@/lib/api-keys/core";
+import { SUPERPAPER_API_KEY_SCOPES } from "@/lib/api-keys/core";
 import {
   isScopeSubset,
   type OAuthScope,
@@ -427,7 +427,7 @@ export async function verifyMcpAccessToken(token: string): Promise<AuthInfo> {
     return {
       token,
       clientId: `api-key:${apiKey.id}`,
-      scopes: [...PROJECTPAPER_API_KEY_SCOPES],
+      scopes: [...SUPERPAPER_API_KEY_SCOPES],
       resource: new URL(`${getServerEnv().APP_ORIGIN}/mcp`),
       extra: { userId: apiKey.userId, apiKeyId: apiKey.id },
     };

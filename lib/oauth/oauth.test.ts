@@ -98,7 +98,7 @@ describe("OAuth 2.1 rules", () => {
   it("binds active access tokens to their audience and revocation state", () => {
     const token = {
       expiresAt: Date.now() + 1_000,
-      resource: "https://projectpaper.example/mcp",
+      resource: "https://superpaper.example/mcp",
     };
     expect(isAccessTokenActive(token, token.resource)).toBe(true);
     expect(isAccessTokenActive(token, "https://other.example/mcp")).toBe(false);

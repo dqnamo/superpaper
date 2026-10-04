@@ -181,7 +181,7 @@ async function provision(userId: string, email?: string): Promise<Tenant> {
 
   try {
     const { app } = await platformApi().createApp({
-      title: `Projectpaper — ${email ?? userId}`,
+      title: `Superpaper — ${email ?? userId}`,
       schema: schemaSpecToSuperlayer(STARTER_SCHEMA),
       perms: DATA_APP_PERMISSIONS,
     });

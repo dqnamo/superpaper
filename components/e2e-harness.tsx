@@ -358,7 +358,7 @@ export function E2EHarness({
   const session: WorkspaceSession = {
     user: {
       id: "e2e-user",
-      email: "test@projectpaper.dev",
+      email: "test@superpaper.dev",
       refresh_token: "e2e-refresh-token",
     },
     schema,

@@ -3,8 +3,7 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 
-const endpoint =
-  process.env.MCP_ENDPOINT ?? "https://projectpaper-hyperaide.vercel.app/mcp";
+const endpoint = process.env.MCP_ENDPOINT ?? "https://superpaper.app/mcp";
 const accessToken = process.env.MCP_ACCESS_TOKEN;
 
 if (!accessToken) {
@@ -20,7 +19,7 @@ function readJson(result) {
   return JSON.parse(text);
 }
 
-const client = new Client({ name: "projectpaper-smoke", version: "0.1.0" });
+const client = new Client({ name: "superpaper-smoke", version: "0.1.0" });
 const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
   authProvider: { token: async () => accessToken },
 });
@@ -143,7 +142,7 @@ try {
   createdRecordId = undefined;
 
   console.log(
-    `Projectpaper MCP smoke passed: ${expectedTools.length} tools, schema migration, query, and atomic transactions.`,
+    `Superpaper MCP smoke passed: ${expectedTools.length} tools, schema migration, query, and atomic transactions.`,
   );
 } finally {
   if (createdRecordId) {
