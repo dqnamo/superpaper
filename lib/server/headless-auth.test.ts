@@ -39,7 +39,7 @@ beforeEach(() => {
     created: true,
   });
   mocks.createApiKey.mockResolvedValue({
-    key: "sp_secret",
+    key: "pp_secret",
     apiKey: { id: "key-id" },
   });
 });
@@ -60,7 +60,7 @@ describe("headless API-key authentication", () => {
         name: "CI",
       }),
     ).resolves.toEqual({
-      key: "sp_secret",
+      key: "pp_secret",
       apiKey: { id: "key-id" },
       accountCreated: true,
     });

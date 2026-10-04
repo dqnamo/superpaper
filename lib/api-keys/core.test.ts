@@ -7,14 +7,14 @@ import {
 } from "./core";
 
 describe("Superpaper API keys", () => {
-  it("formats recognizable sp_ credentials without exposing the full key in hints", () => {
+  it("formats recognizable pp_ credentials without exposing the full key in hints", () => {
     const key = formatApiKey("a".repeat(43));
-    expect(key).toBe(`sp_${"a".repeat(43)}`);
+    expect(key).toBe(`pp_${"a".repeat(43)}`);
     expect(isSuperpaperApiKey(key)).toBe(true);
-    expect(isSuperpaperApiKey("sp_too-short")).toBe(false);
+    expect(isSuperpaperApiKey("pp_too-short")).toBe(false);
 
     const hint = apiKeyHint(key);
-    expect(hint).toBe("sp_aaaaaaaa…aaaa");
+    expect(hint).toBe("pp_aaaaaaaa…aaaa");
     expect(hint).not.toBe(key);
   });
 

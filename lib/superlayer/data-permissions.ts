@@ -1,4 +1,4 @@
-import type { InstantRules } from "@instantdb/react";
+import type { SuperlayerRules } from "@superlayer/react";
 
 export const DATA_APP_PERMISSIONS = {
   $default: { allow: { $default: "auth.id != null" } },
@@ -14,6 +14,6 @@ export const DATA_APP_PERMISSIONS = {
     },
   },
   attrs: { allow: { $default: "false" } },
-} satisfies InstantRules;
+} satisfies SuperlayerRules;
 
 export const DATA_APP_PERMISSIONS_VERSION = 1;

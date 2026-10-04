@@ -1,6 +1,6 @@
 "use client";
 
-import { init } from "@instantdb/react";
+import { init } from "@superlayer/react";
 
 function initializeDataClient(appId: string) {
   return init({ appId, useDateObjects: true });

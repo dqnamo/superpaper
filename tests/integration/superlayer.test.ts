@@ -1,31 +1,43 @@
-import { id, init } from "@instantdb/admin";
-import { i, PlatformApi } from "@instantdb/platform";
-import { beforeAll, describe, expect, it } from "vitest";
-import { DATA_APP_PERMISSIONS } from "../../lib/instant/data-permissions";
-import { schemaSpecToInstant } from "../../lib/schema/compiler";
+import { id, init } from "@superlayer/admin";
+import { i, PlatformApi } from "@superlayer/platform";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { schemaSpecToSuperlayer } from "../../lib/schema/compiler";
 import { STARTER_SCHEMA } from "../../lib/schema/starter";
 import {
   queryDataWithDb,
   transactDataWithDb,
 } from "../../lib/server/data-service";
+import { DATA_APP_PERMISSIONS } from "../../lib/superlayer/data-permissions";
 
-describe("disposable Instant data apps", () => {
-  const platform = new PlatformApi();
-  let first: Awaited<ReturnType<typeof platform.createTemporaryApp>>["app"];
-  let second: Awaited<ReturnType<typeof platform.createTemporaryApp>>["app"];
+const platformToken = process.env.SUPERLAYER_PLATFORM_TOKEN;
+
+// Superlayer has no temporary apps, so the suite provisions real data apps the
+// same way production does and deletes them afterwards.
+describe.skipIf(!platformToken)("disposable Superlayer data apps", () => {
+  const platform = new PlatformApi({ auth: { token: platformToken ?? "" } });
+  let first: Awaited<ReturnType<typeof platform.createApp>>["app"];
+  let second: Awaited<ReturnType<typeof platform.createApp>>["app"];
 
   beforeAll(async () => {
     [first, second] = await Promise.all(
       ["one", "two"].map(
         async (suffix) =>
           (
-            await platform.createTemporaryApp({
+            await platform.createApp({
               title: `superpaper-integration-${suffix}`,
-              schema: schemaSpecToInstant(STARTER_SCHEMA),
-              rules: { code: DATA_APP_PERMISSIONS },
+              schema: schemaSpecToSuperlayer(STARTER_SCHEMA),
+              perms: DATA_APP_PERMISSIONS,
             })
           ).app,
       ),
+    );
+  });
+
+  afterAll(async () => {
+    await Promise.all(
+      [first, second]
+        .filter((app) => app !== undefined)
+        .map((app) => platform.deleteApp(app.id)),
     );
   });
 
@@ -168,13 +180,13 @@ describe("disposable Instant data apps", () => {
     });
     const proposed = i.schema({
       entities: {
-        ...schemaSpecToInstant(STARTER_SCHEMA).entities,
+        ...schemaSpecToSuperlayer(STARTER_SCHEMA).entities,
         bookmarks: i.entity({
           url: i.string().unique().indexed(),
           title: i.string().optional(),
         }),
       },
-      links: schemaSpecToInstant(STARTER_SCHEMA).links,
+      links: schemaSpecToSuperlayer(STARTER_SCHEMA).links,
     });
     const plan = await scopedPlatform.planSchemaPush(first.id, {
       schema: proposed,

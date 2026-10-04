@@ -1,9 +1,9 @@
 import "server-only";
-import { PlatformApi } from "@instantdb/platform";
+import { PlatformApi } from "@superlayer/platform";
 import { getServerEnv } from "./env";
 
 export function platformApi() {
   return new PlatformApi({
-    auth: { token: getServerEnv().INSTANT_PLATFORM_TOKEN },
+    auth: { token: getServerEnv().SUPERLAYER_PLATFORM_TOKEN },
   });
 }

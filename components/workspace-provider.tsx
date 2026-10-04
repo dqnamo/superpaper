@@ -9,9 +9,12 @@ import {
   useState,
 } from "react";
 import { apiRequest } from "@/lib/api-client";
-import { instant } from "@/lib/instant/client";
-import { createDataClient, type DataClient } from "@/lib/instant/data-client";
 import type { SchemaSpec } from "@/lib/schema/spec";
+import { superlayer } from "@/lib/superlayer/client";
+import {
+  createDataClient,
+  type DataClient,
+} from "@/lib/superlayer/data-client";
 import { AuthScreen } from "./auth-screen";
 import { Spinner } from "./ui/status";
 
@@ -38,7 +41,7 @@ export function useWorkspace(): WorkspaceSession {
   return session;
 }
 
-/** The tenant Instant client, already signed in to the caller's data app. */
+/** The tenant Superlayer client, already signed in to the caller's data app. */
 export function useUserDB(): DataClient {
   return useWorkspace().dataClient;
 }
@@ -71,13 +74,13 @@ function Centered({ children }: { children: ReactNode }) {
  * Establishes the workspace session once, above the router.
  *
  * The control app authenticates the person; `/api/data-session` exchanges that
- * for a token scoped to their own data app. Both Instant clients live here, in
+ * for a token scoped to their own data app. Both Superlayer clients live here, in
  * the layout, so navigating between pages never reconnects them. Nothing below
  * this provider renders until the session is ready, which is what lets
  * `useWorkspace` return a non-null value.
  */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const auth = instant.useAuth();
+  const auth = superlayer.useAuth();
   const userId = auth.user?.id;
   const email = auth.user?.email;
   const controlRefreshToken = auth.user?.refresh_token;

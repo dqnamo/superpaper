@@ -1,5 +1,5 @@
 import "server-only";
-import { id, type TransactionChunk } from "@instantdb/admin";
+import { id, type TransactionChunk } from "@superlayer/admin";
 import { z } from "zod";
 import {
   dataTransactInputSchema,
@@ -259,7 +259,7 @@ function validateWhere(
       }
       throw new HttpError(
         400,
-        `${operatorPath} is not a supported InstantQL operator.`,
+        `${operatorPath} is not a supported SuperQL operator.`,
       );
     }
   }

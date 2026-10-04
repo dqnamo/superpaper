@@ -1,8 +1,8 @@
 import {
-  apiSchemaToInstantSchemaDef,
-  type InstantAPIPlatformSchema,
+  apiSchemaToSuperlayerSchemaDef,
   i,
-} from "@instantdb/platform";
+  type SuperlayerAPIPlatformSchema,
+} from "@superlayer/platform";
 import type { SchemaSpec } from "./spec";
 import {
   isSystemEntity,
@@ -34,7 +34,7 @@ function fieldBuilder(
  * Saved views live beside the user's own data. The entity is built here rather
  * than carried in `SchemaSpec` because its name is deliberately unspellable by
  * `parseSchemaSpec`. Every push runs with `overwrite: true`, so it has to be
- * re-declared on each compile or Instant would drop the user's saved views on
+ * re-declared on each compile or Superlayer would drop the user's saved views on
  * the next schema change.
  */
 function viewsEntity() {
@@ -65,7 +65,7 @@ export function viewsOnlySchema() {
   return i.schema({ entities: { [VIEWS_ENTITY]: viewsEntity() }, links: {} });
 }
 
-export function schemaSpecToInstant(schemaInput: SchemaSpec) {
+export function schemaSpecToSuperlayer(schemaInput: SchemaSpec) {
   const schema = parseSchemaSpec(schemaInput);
   const entities: Record<string, ReturnType<typeof i.entity>> = {
     [VIEWS_ENTITY]: viewsEntity(),
@@ -136,8 +136,8 @@ function apiType(
   return "json";
 }
 
-export function instantApiSchemaToSpec(
-  apiSchema: InstantAPIPlatformSchema,
+export function superlayerApiSchemaToSpec(
+  apiSchema: SuperlayerAPIPlatformSchema,
 ): SchemaSpec {
   const entities = Object.entries(apiSchema.blobs)
     .filter(([name]) => !isSystemEntity(name))
@@ -224,7 +224,7 @@ type RuntimeSchema = {
   >;
 };
 
-export function instantSchemaToSpec(input: unknown): SchemaSpec {
+export function superlayerSchemaToSpec(input: unknown): SchemaSpec {
   const schema = input as RuntimeSchema;
   const entities = Object.entries(schema.entities)
     .filter(([name]) => !isSystemEntity(name))
@@ -276,6 +276,8 @@ export function instantSchemaToSpec(input: unknown): SchemaSpec {
   return normalizeSchemaSpec({ entities, links });
 }
 
-export function platformSchemaToInstant(apiSchema: InstantAPIPlatformSchema) {
-  return apiSchemaToInstantSchemaDef(apiSchema);
+export function platformSchemaToSuperlayer(
+  apiSchema: SuperlayerAPIPlatformSchema,
+) {
+  return apiSchemaToSuperlayerSchemaDef(apiSchema);
 }

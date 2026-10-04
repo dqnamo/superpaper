@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { instant } from "@/lib/instant/client";
+import { superlayer } from "@/lib/superlayer/client";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 
@@ -14,7 +14,7 @@ export type AuthActions = {
 };
 
 export function AuthScreen({
-  auth = instant.auth,
+  auth = superlayer.auth,
 }: {
   auth?: AuthActions;
 } = {}) {
@@ -65,7 +65,7 @@ export function AuthScreen({
           </p>
         </div>
         <p className="text-xs text-grayscale-9">
-          One isolated Instant app per account.
+          One isolated Superlayer app per account.
         </p>
       </section>
       <section className="grid place-items-center p-6">

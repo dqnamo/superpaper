@@ -1,4 +1,4 @@
-export const SUPERPAPER_API_KEY_PREFIX = "sp_";
+export const SUPERPAPER_API_KEY_PREFIX = "pp_";
 
 export const SUPERPAPER_API_KEY_SCOPES = [
   "schema:read",
@@ -12,7 +12,7 @@ export function formatApiKey(secret: string): string {
 }
 
 export function isSuperpaperApiKey(value: string): boolean {
-  return /^sp_[A-Za-z0-9_-]{43}$/.test(value);
+  return /^pp_[A-Za-z0-9_-]{43}$/.test(value);
 }
 
 export function apiKeyHint(value: string): string {

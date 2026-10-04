@@ -11,7 +11,7 @@ export const dataQueryInputSchema = z.object({
   query: z
     .record(z.string(), z.unknown())
     .describe(
-      "An InstantQL object such as {tasks: {$: {where: {status: 'todo'}, order: {dueAt: 'asc'}, fields: ['title'], limit: 20}, tags: {}}}. Use schema relationship labels for nesting. Where supports equality, and/or, $ne, $isNull, $gt, $gte, $lt, $lte, $in, $like, and $ilike. Pagination is top-level only; limits default to 50 and are capped at 100.",
+      "An SuperQL object such as {tasks: {$: {where: {status: 'todo'}, order: {dueAt: 'asc'}, fields: ['title'], limit: 20}, tags: {}}}. Use schema relationship labels for nesting. Where supports equality, and/or, $ne, $isNull, $gt, $gte, $lt, $lte, $in, $like, and $ilike. Pagination is top-level only; limits default to 50 and are capped at 100.",
     ),
 });
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { id } from "@instantdb/react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -10,10 +9,10 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
+import { id } from "@superlayer/react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
-import type { DataClient } from "@/lib/instant/data-client";
 import { combineClauses } from "@/lib/schema/filters";
 import type {
   EntitySpec,
@@ -21,6 +20,7 @@ import type {
   LinkSpec,
   SchemaSpec,
 } from "@/lib/schema/spec";
+import type { DataClient } from "@/lib/superlayer/data-client";
 import type { QueryTemplate, ViewSpec } from "@/lib/views/spec";
 import { Button, ButtonLink } from "./ui/button";
 import { AlertDialog, Dialog } from "./ui/dialog";
@@ -86,7 +86,7 @@ export function EntityPage({
   dataClient: DataClient;
   /** When set, the entity is filtered and sorted by this saved view. */
   view?: ViewSpec;
-  /** Resolved parameterized InstantQL for a saved view. */
+  /** Resolved parameterized SuperQL for a saved view. */
   viewQuery?: QueryTemplate;
   viewActions?: ReactNode;
 }) {

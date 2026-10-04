@@ -11,15 +11,6 @@ importers:
       '@base-ui/react':
         specifier: ^1.7.0
         version: 1.7.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@instantdb/admin':
-        specifier: ^1.0.61
-        version: 1.0.61
-      '@instantdb/platform':
-        specifier: ^1.0.61
-        version: 1.0.61
-      '@instantdb/react':
-        specifier: ^1.0.61
-        version: 1.0.61(react@19.2.8)
       '@modelcontextprotocol/server':
         specifier: ^2.0.0
         version: 2.0.0
@@ -29,6 +20,15 @@ importers:
       '@radix-ui/colors':
         specifier: ^3.0.0
         version: 3.0.0
+      '@superlayer/admin':
+        specifier: ^2.0.1
+        version: 2.0.1
+      '@superlayer/platform':
+        specifier: ^2.0.1
+        version: 2.0.1
+      '@superlayer/react':
+        specifier: ^2.0.1
+        version: 2.0.1(react@19.2.8)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -60,6 +60,9 @@ importers:
       '@playwright/test':
         specifier: ^1.62.1
         version: 1.62.1
+      '@superlayer/cli':
+        specifier: ^2.0.1
+        version: 2.0.1(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.3
@@ -87,9 +90,6 @@ importers:
       eslint-config-next:
         specifier: 16.3.0
         version: 16.3.0(@typescript-eslint/parser@8.66.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
-      instant-cli:
-        specifier: ^1.0.61
-        version: 1.0.61(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))
       jsdom:
         specifier: ^30.0.1
         version: 30.0.1
@@ -672,35 +672,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@instantdb/admin@1.0.61':
-    resolution: {integrity: sha512-KM7ruzhgnKlNk+zlPJZwBdnVJOr5whvfav/JZh/eF7mMtdO7AovN5SDEc8sYg+xfg5AZJJMecX8+fjZlMohr0A==}
-
-  '@instantdb/core@1.0.61':
-    resolution: {integrity: sha512-pgrOA89i9MN7OlUFawblvpXzlN/IbzbCMZf+AE7L9Q4/ThX/rYaf5hy9XU2Y7hfwSY63bEgYwhi3le8bmdMYSQ==}
-
-  '@instantdb/eventsource@4.1.0-2':
-    resolution: {integrity: sha512-k2uzhsRzdD7hzV3fv+eoCRNeluZcj4pDfUKKAhvIS6xshc7zHkaM9/m3vxBgaYoNVmvOyaGp84TcHG0/Bp7k4g==}
-    engines: {node: '>=20.0.0'}
-
-  '@instantdb/platform@1.0.61':
-    resolution: {integrity: sha512-3quQSTMxiEft0xwMBJFqDzwQ0di/wR/P1r+cA9NB50ZmgksVc5G7TnxHlgE3BfTsG9kl+fHcLlg1mwqeauHiuw==}
-
-  '@instantdb/react-common@1.0.61':
-    resolution: {integrity: sha512-vmMlgVijihhsLx0Zz7+t7oBYJZL6EaUomDvb3eaXL/g1PF1lNPAC9GbuDZ29hHN/Tst/urSXBIGFeWDKZUWNeA==}
-    peerDependencies:
-      react: '>=16'
-
-  '@instantdb/react@1.0.61':
-    resolution: {integrity: sha512-1PdRPO54GnL4nwKBjAGAplFT4O9PCl8nPNA7zO8cPf8Enk4u2xptNxRQtvO5+YuOszGgy2IPgjIGcURruRTSoQ==}
-    peerDependencies:
-      react: '>=16'
-
-  '@instantdb/version@1.0.61':
-    resolution: {integrity: sha512-YPTuREJoWTH3A1qnJBOG5kqCA4WShKvOg4PVToG0afSYZMeU+avJuxLTA6nPh8LQ4ad9ymIPUttPIhC7SmCkEw==}
-
-  '@instantdb/webhooks@1.0.61':
-    resolution: {integrity: sha512-Fq3skx9FnhaG7t7EH7wQjyA9KfjwWC8Od3YTA63KEFX/AE7OtoL8tbS2Uh5NVNaNyUIX97yNsdEVWcA8i/8qcQ==}
-
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -1041,6 +1012,35 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@superlayer/admin@2.0.1':
+    resolution: {integrity: sha512-ADSLr383fp9Xo0EOLUMdLLceLvsaIwBYEtX5+RcjwMKbwLMgvV80sIJhgDrX20YRLNxh0u7oo0tbXrMBBkCeHQ==}
+
+  '@superlayer/cli@2.0.1':
+    resolution: {integrity: sha512-BpVOLFEioPag2sWMJqN9THc+pe0DcFkphcliY72GEUJzy1N23unT4t69ZsXsYOW+B9MPam9oP1AzEbqOuyGlFw==}
+    hasBin: true
+
+  '@superlayer/core@2.0.1':
+    resolution: {integrity: sha512-r+laaHADsn5bHmxgpV61TZGCvra2ZgYqb75Bx/Vl3KDf4lDFloz0KlWVGB7x/dz9gfcU/qVC2wRsPYBMeXRImQ==}
+
+  '@superlayer/platform@2.0.1':
+    resolution: {integrity: sha512-M3gbs8uW8lJnRvcGaPgndrAx/wA8qPoUGga+8+9nZZvxYk/IQsXYZ1FRJSc+8K1dNOtsQmDBP5N7CPiLb/wP+g==}
+
+  '@superlayer/react-common@2.0.1':
+    resolution: {integrity: sha512-m8uka9konBJ2Tbo4WUoHMfDsLYEVSTmLlyztPCASPpUD1pMdkij2UTlz3bQvO7WNV8myu/bOOcf/0WB9lthC6A==}
+    peerDependencies:
+      react: '>=16'
+
+  '@superlayer/react@2.0.1':
+    resolution: {integrity: sha512-9NYwywe1mkiuWj2HTLQ4ZnHLTKauLwq5LKss3pGkjS3Wz7yfO3X8EknATKqwEKJrVdywbdwlqMQGaW2rIR7U/Q==}
+    peerDependencies:
+      react: '>=16'
+
+  '@superlayer/version@2.0.1':
+    resolution: {integrity: sha512-thqFDM/k+R/fcTldkGzgRv+iYxX4TUHVvh+bnkfZdA3FMj6V+zayr1SjdW8RKR6+tmKpPldZD3eLPEV1TsQXqQ==}
+
+  '@superlayer/webhooks@2.0.1':
+    resolution: {integrity: sha512-Eu7JuxzRpYj5811Mo1ntuzUlTlA9LPu9q7ZtKpzjH+qVNOetY66eZ4mRRXlAWy6FdUuiMGVUidnzV4x3q4A2yA==}
 
   '@swc/helpers@0.5.15':
     resolution: {integrity: sha512-JQ5TuMi45Owi4/BIMAJBoSQoOJu12oOk/gADqlcUL9JEdHB8vyjUSsxqeNXnmXHjYKMi2WcYtezGEEhqUI/E2g==}
@@ -1921,6 +1921,7 @@ packages:
   eslint@9.39.5:
     resolution: {integrity: sha512-DgZS62aPLXKlnxILS/AYCoRvHaZeXceIzlXPkkGGzJWSow1aEk0lbTlxUSlyjC8jcaKxAdOnTDz+o1JFSBsyjw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
     hasBin: true
     peerDependencies:
       jiti: '*'
@@ -1958,6 +1959,10 @@ packages:
   eventsource@3.0.7:
     resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
     engines: {node: '>=18.0.0'}
+
+  eventsource@4.0.0:
+    resolution: {integrity: sha512-fvIkb9qZzdMxgZrEQDyll+9oJsyaVvY92I2Re+qK0qEJ+w5s0X3dtz+M0VAPOjP1gtU3iqWyjQ0G3nvd5CLZ2g==}
+    engines: {node: '>=20.0.0'}
 
   eventsource@4.1.1:
     resolution: {integrity: sha512-D6bTRWh6KahHTK/m4WnjPQyEinNPf9eFLEZSEoj7d6fTibspnAVYfzHvirL7u/aoX5d9YYfIkBVAhmigUELk9w==}
@@ -2180,10 +2185,6 @@ packages:
   indent-string@4.0.0:
     resolution: {integrity: sha512-EdDDZu4A2OyIK7Lr/2zG+w5jmbuk1DVBnEwREQvBzspBJkCEbRa8GxU1lghYcaGJCnRWibjDXlq779X1/y5xwg==}
     engines: {node: '>=8'}
-
-  instant-cli@1.0.61:
-    resolution: {integrity: sha512-X71YOZoQXL/X7YVarbjJ0o66re4rF7oAWQ7Q8zS3b0HSpEBGk+YgFA4ssGQtNUcqBImrhUbqnIGseScft5QqUg==}
-    hasBin: true
 
   internal-slot@1.1.0:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
@@ -3950,53 +3951,6 @@ snapshots:
   '@img/sharp-win32-x64@0.35.3':
     optional: true
 
-  '@instantdb/admin@1.0.61':
-    dependencies:
-      '@instantdb/core': 1.0.61
-      '@instantdb/eventsource': 4.1.0-2
-      '@instantdb/version': 1.0.61
-      '@instantdb/webhooks': 1.0.61
-      cookie: 1.1.1
-      uuid: 11.1.1
-
-  '@instantdb/core@1.0.61':
-    dependencies:
-      '@instantdb/version': 1.0.61
-      mutative: 1.3.0
-      uuid: 11.1.1
-
-  '@instantdb/eventsource@4.1.0-2':
-    dependencies:
-      eventsource-parser: 3.1.0
-
-  '@instantdb/platform@1.0.61':
-    dependencies:
-      '@babel/parser': 8.0.4
-      '@babel/types': 8.0.4
-      '@instantdb/core': 1.0.61
-      '@instantdb/version': 1.0.61
-      '@instantdb/webhooks': 1.0.61
-
-  '@instantdb/react-common@1.0.61(react@19.2.8)':
-    dependencies:
-      '@instantdb/core': 1.0.61
-      '@instantdb/version': 1.0.61
-      react: 19.2.8
-
-  '@instantdb/react@1.0.61(react@19.2.8)':
-    dependencies:
-      '@instantdb/core': 1.0.61
-      '@instantdb/react-common': 1.0.61(react@19.2.8)
-      '@instantdb/version': 1.0.61
-      eventsource: 4.1.1
-      react: 19.2.8
-
-  '@instantdb/version@1.0.61': {}
-
-  '@instantdb/webhooks@1.0.61':
-    dependencies:
-      '@instantdb/core': 1.0.61
-
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
@@ -4227,6 +4181,90 @@ snapshots:
   '@rtsao/scc@1.1.0': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@superlayer/admin@2.0.1':
+    dependencies:
+      '@superlayer/core': 2.0.1
+      '@superlayer/version': 2.0.1
+      '@superlayer/webhooks': 2.0.1
+      cookie: 1.1.1
+      eventsource: 4.0.0
+      uuid: 11.1.1
+
+  '@superlayer/cli@2.0.1(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))':
+    dependencies:
+      '@commander-js/extra-typings': 14.0.0(commander@14.0.3)
+      '@effect/platform': 0.94.5(effect@3.22.1)
+      '@effect/platform-node': 0.104.1(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1)
+      '@superlayer/core': 2.0.1
+      '@superlayer/platform': 2.0.1
+      '@superlayer/version': 2.0.1
+      '@zip.js/zip.js': 2.8.34
+      acorn: 8.18.0
+      acorn-typescript: 1.4.13(acorn@8.18.0)
+      ansi-escapes: 4.3.2
+      boxen: 8.0.1
+      chalk: 5.6.2
+      commander: 14.0.3
+      dotenv: 16.6.1
+      dotenv-flow: 4.1.0
+      effect: 3.22.1
+      env-paths: 3.0.0
+      find-up-simple: 1.0.1
+      json-diff: 1.0.6
+      json5: 2.2.3
+      lodash.throttle: 4.1.1
+      minimist: 1.2.8
+      open: 10.2.0
+      package-directory: 8.2.0
+      package-manager-detector: 1.8.0
+      pkg-types: 2.3.1
+      prettier: 3.9.6
+      sisteransi: 1.0.5
+      string-width: 8.2.2
+      strip-ansi: 7.2.0
+      supports-hyperlinks: 4.5.0
+      unconfig: 7.5.0
+    transitivePeerDependencies:
+      - '@effect/cluster'
+      - '@effect/rpc'
+      - '@effect/sql'
+      - bufferutil
+      - utf-8-validate
+
+  '@superlayer/core@2.0.1':
+    dependencies:
+      '@superlayer/version': 2.0.1
+      mutative: 1.3.0
+      uuid: 11.1.1
+
+  '@superlayer/platform@2.0.1':
+    dependencies:
+      '@babel/parser': 8.0.4
+      '@babel/types': 8.0.4
+      '@superlayer/core': 2.0.1
+      '@superlayer/version': 2.0.1
+      '@superlayer/webhooks': 2.0.1
+
+  '@superlayer/react-common@2.0.1(react@19.2.8)':
+    dependencies:
+      '@superlayer/core': 2.0.1
+      '@superlayer/version': 2.0.1
+      react: 19.2.8
+
+  '@superlayer/react@2.0.1(react@19.2.8)':
+    dependencies:
+      '@superlayer/core': 2.0.1
+      '@superlayer/react-common': 2.0.1(react@19.2.8)
+      '@superlayer/version': 2.0.1
+      eventsource: 4.1.1
+      react: 19.2.8
+
+  '@superlayer/version@2.0.1': {}
+
+  '@superlayer/webhooks@2.0.1':
+    dependencies:
+      '@superlayer/core': 2.0.1
 
   '@swc/helpers@0.5.15':
     dependencies:
@@ -5275,6 +5313,10 @@ snapshots:
     dependencies:
       eventsource-parser: 3.1.0
 
+  eventsource@4.0.0:
+    dependencies:
+      eventsource-parser: 3.1.0
+
   eventsource@4.1.1:
     dependencies:
       eventsource-parser: 3.1.0
@@ -5475,47 +5517,6 @@ snapshots:
   imurmurhash@0.1.4: {}
 
   indent-string@4.0.0: {}
-
-  instant-cli@1.0.61(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1)):
-    dependencies:
-      '@commander-js/extra-typings': 14.0.0(commander@14.0.3)
-      '@effect/platform': 0.94.5(effect@3.22.1)
-      '@effect/platform-node': 0.104.1(@effect/cluster@0.56.4(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/workflow@0.16.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(@effect/rpc@0.73.2(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/sql@0.49.0(@effect/experimental@0.58.0(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(@effect/platform@0.94.5(effect@3.22.1))(effect@3.22.1))(effect@3.22.1)
-      '@instantdb/core': 1.0.61
-      '@instantdb/platform': 1.0.61
-      '@instantdb/version': 1.0.61
-      '@zip.js/zip.js': 2.8.34
-      acorn: 8.18.0
-      acorn-typescript: 1.4.13(acorn@8.18.0)
-      ansi-escapes: 4.3.2
-      boxen: 8.0.1
-      chalk: 5.6.2
-      commander: 14.0.3
-      dotenv: 16.6.1
-      dotenv-flow: 4.1.0
-      effect: 3.22.1
-      env-paths: 3.0.0
-      find-up-simple: 1.0.1
-      json-diff: 1.0.6
-      json5: 2.2.3
-      lodash.throttle: 4.1.1
-      minimist: 1.2.8
-      open: 10.2.0
-      package-directory: 8.2.0
-      package-manager-detector: 1.8.0
-      pkg-types: 2.3.1
-      prettier: 3.9.6
-      sisteransi: 1.0.5
-      string-width: 8.2.2
-      strip-ansi: 7.2.0
-      supports-hyperlinks: 4.5.0
-      unconfig: 7.5.0
-    transitivePeerDependencies:
-      - '@effect/cluster'
-      - '@effect/rpc'
-      - '@effect/sql'
-      - bufferutil
-      - utf-8-validate
 
   internal-slot@1.1.0:
     dependencies:

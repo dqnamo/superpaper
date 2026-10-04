@@ -12,11 +12,11 @@ export function SetupScreen() {
           Connect the control database
         </h2>
         <p className="mt-2 text-sm leading-6 text-grayscale-10">
-          The app is built, but it needs an Instant control app and the server
-          secrets before sign-in and tenant provisioning can run.
+          The app is built, but it needs an Superlayer control app and the
+          server secrets before sign-in and tenant provisioning can run.
         </p>
         <pre className="mt-6 overflow-x-auto rounded-xl border border-grayscale-4 bg-grayscale-1 p-4 font-mono text-xs leading-6 text-grayscale-11">
-          pnpm instant-cli init{`\n`}cp .env.example .env.local
+          pnpm superlayer init{`\n`}cp .env.example .env.local
         </pre>
       </section>
     </main>

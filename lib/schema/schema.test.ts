@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { instantSchemaToSpec, schemaSpecToInstant } from "./compiler";
+import { schemaSpecToSuperlayer, superlayerSchemaToSpec } from "./compiler";
 import { schemaFingerprint } from "./fingerprint";
 import { assertPlanCurrent } from "./plan";
 import { normalizeSchemaSpec, parseSchemaSpec } from "./spec";
 import { STARTER_SCHEMA } from "./starter";
 
 describe("schema conversion", () => {
-  it("round-trips the starter schema through the Instant representation", () => {
-    expect(instantSchemaToSpec(schemaSpecToInstant(STARTER_SCHEMA))).toEqual(
-      normalizeSchemaSpec(STARTER_SCHEMA),
-    );
+  it("round-trips the starter schema through the Superlayer representation", () => {
+    expect(
+      superlayerSchemaToSpec(schemaSpecToSuperlayer(STARTER_SCHEMA)),
+    ).toEqual(normalizeSchemaSpec(STARTER_SCHEMA));
   });
 
-  it("removes Instant system entities and links from the editable schema", () => {
-    const runtime = schemaSpecToInstant(STARTER_SCHEMA) as any;
+  it("removes Superlayer system entities and links from the editable schema", () => {
+    const runtime = schemaSpecToSuperlayer(STARTER_SCHEMA) as any;
     const withSystem = {
       ...runtime,
       entities: {
@@ -28,7 +28,7 @@ describe("schema conversion", () => {
         },
       },
     };
-    expect(instantSchemaToSpec(withSystem)).toEqual(
+    expect(superlayerSchemaToSpec(withSystem)).toEqual(
       normalizeSchemaSpec(STARTER_SCHEMA),
     );
   });

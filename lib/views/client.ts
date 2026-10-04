@@ -1,9 +1,9 @@
 "use client";
 
-import { id } from "@instantdb/react";
+import { id } from "@superlayer/react";
 import { useMemo } from "react";
-import type { DataClient } from "@/lib/instant/data-client";
 import type { SchemaSpec } from "@/lib/schema/spec";
+import type { DataClient } from "@/lib/superlayer/data-client";
 import { browserTimezone, resolveViewQuery } from "./query-template";
 import {
   availableSlug,

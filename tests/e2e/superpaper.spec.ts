@@ -107,7 +107,7 @@ test("deep-links relationships and highlights the target row", async ({
   );
 });
 
-test("renders a saved InstantQL view with its query applied", async ({
+test("renders a saved SuperQL view with its query applied", async ({
   page,
 }, testInfo) => {
   await page.goto("/e2e-test?view=view");
@@ -121,7 +121,7 @@ test("renders a saved InstantQL view with its query applied", async ({
     page.getByRole("cell", { name: "Already finished" }),
   ).toBeHidden();
 
-  // InstantQL fields determine the visible table columns.
+  // SuperQL fields determine the visible table columns.
   await expect(page.getByRole("columnheader", { name: "title" })).toBeVisible();
   await expect(
     page.getByRole("columnheader", { name: "status" }),

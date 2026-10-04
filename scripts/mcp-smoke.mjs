@@ -3,8 +3,7 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 
-const endpoint =
-  process.env.MCP_ENDPOINT ?? "https://superpaper-hyperaide.vercel.app/mcp";
+const endpoint = process.env.MCP_ENDPOINT ?? "https://superpaper.app/mcp";
 const accessToken = process.env.MCP_ACCESS_TOKEN;
 
 if (!accessToken) {

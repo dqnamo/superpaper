@@ -1,10 +1,13 @@
 "use client";
 
-import { id } from "@instantdb/react";
+import { id } from "@superlayer/react";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { createDataClient, type DataClient } from "@/lib/instant/data-client";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
+import {
+  createDataClient,
+  type DataClient,
+} from "@/lib/superlayer/data-client";
 import { VIEWS_ENTITY } from "@/lib/views/spec";
 import { AppShell } from "./app-shell";
 import { type AuthActions, AuthScreen } from "./auth-screen";
@@ -212,7 +215,7 @@ function fakeDataClient(
   } as unknown as DataClient;
 }
 
-function InstantClientProbe({
+function SuperlayerClientProbe({
   appId,
   refreshToken,
   probeTitle,
@@ -224,7 +227,7 @@ function InstantClientProbe({
   const client = useMemo(() => createDataClient(appId), [appId]);
   const [noteId] = useState(id);
   const [signedIn, setSignedIn] = useState(false);
-  const [status, setStatus] = useState("Connecting to Instant…");
+  const [status, setStatus] = useState("Connecting to Superlayer…");
   const writeStarted = useRef(false);
   const query = client.useQuery(
     signedIn
@@ -250,7 +253,9 @@ function InstantClientProbe({
       } catch (error) {
         if (active)
           setStatus(
-            error instanceof Error ? error.message : "Instant client failed.",
+            error instanceof Error
+              ? error.message
+              : "Superlayer client failed.",
           );
       }
     })();
@@ -265,7 +270,7 @@ function InstantClientProbe({
       | Array<{ id: string; title?: string }>
       | undefined;
     if (notes?.some((note) => note.id === noteId)) {
-      setStatus("Instant client CRUD passed");
+      setStatus("Superlayer client CRUD passed");
       return;
     }
     if (signedIn && !query.isLoading && !query.error && !writeStarted.current) {
@@ -281,7 +286,9 @@ function InstantClientProbe({
         )
         .catch((error) =>
           setStatus(
-            error instanceof Error ? error.message : "Instant client failed.",
+            error instanceof Error
+              ? error.message
+              : "Superlayer client failed.",
           ),
         );
     }
@@ -335,9 +342,11 @@ export function E2EHarness({
 
   if (view === "client") {
     if (!appId || !refreshToken)
-      return <main className="p-8">Missing Instant client credentials.</main>;
+      return (
+        <main className="p-8">Missing Superlayer client credentials.</main>
+      );
     return (
-      <InstantClientProbe
+      <SuperlayerClientProbe
         appId={appId}
         refreshToken={refreshToken}
         probeTitle={probeTitle}

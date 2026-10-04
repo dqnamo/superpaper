@@ -3,7 +3,7 @@
 import { CheckIcon, DatabaseIcon, LockKeyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { apiRequest } from "@/lib/api-client";
-import { instant } from "@/lib/instant/client";
+import { superlayer } from "@/lib/superlayer/client";
 import { AuthScreen } from "./auth-screen";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/status";
@@ -20,7 +20,7 @@ type AuthorizationParams = {
 };
 
 export function OAuthConsent({ params }: { params: AuthorizationParams }) {
-  const auth = instant.useAuth();
+  const auth = superlayer.useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const scopes = params.scope?.split(/\s+/).filter(Boolean) ?? [];
@@ -96,7 +96,7 @@ export function OAuthConsent({ params }: { params: AuthorizationParams }) {
           <div className="mt-6 flex gap-3 rounded-lg bg-grayscale-3 p-3 text-xs leading-5 text-grayscale-10">
             <LockKeyIcon className="mt-0.5 shrink-0" size={15} />
             <span>
-              Your Instant password and admin token are never shared. You can
+              Your Superlayer password and admin token are never shared. You can
               revoke this connection at any time.
             </span>
           </div>

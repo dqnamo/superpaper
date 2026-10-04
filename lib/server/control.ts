@@ -1,19 +1,19 @@
 import "server-only";
-import { init, type User } from "@instantdb/admin";
-import schema from "@/instant.schema";
+import { init, type User } from "@superlayer/admin";
+import schema from "@/superlayer.schema";
 import { getServerEnv } from "./env";
 
 export function controlDb() {
   const env = getServerEnv();
   return init({
-    appId: env.NEXT_PUBLIC_INSTANT_APP_ID,
-    adminToken: env.INSTANT_APP_ADMIN_TOKEN,
+    appId: env.NEXT_PUBLIC_SUPERLAYER_APP_ID,
+    adminToken: env.SUPERLAYER_APP_ADMIN_TOKEN,
     schema,
     useDateObjects: true,
   });
 }
 
-export async function requireInstantUser(request: Request): Promise<User> {
+export async function requireSuperlayerUser(request: Request): Promise<User> {
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) {
     throw new HttpError(401, "Sign in is required.");

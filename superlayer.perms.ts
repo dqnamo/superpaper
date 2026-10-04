@@ -1,4 +1,4 @@
-import type { InstantRules } from "@instantdb/react";
+import type { SuperlayerRules } from "@superlayer/react";
 
 const deny = { allow: { $default: "false" } } as const;
 
@@ -16,6 +16,7 @@ const rules = {
     },
   },
   dataApps: deny,
+  dataAppClaims: deny,
   schemaPlans: deny,
   apiKeys: deny,
   oauthClients: deny,
@@ -26,6 +27,6 @@ const rules = {
   oauthRefreshTokens: deny,
   oauthRefreshUses: deny,
   attrs: deny,
-} satisfies InstantRules;
+} satisfies SuperlayerRules;
 
 export default rules;

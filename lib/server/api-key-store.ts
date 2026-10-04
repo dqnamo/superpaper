@@ -1,5 +1,5 @@
 import "server-only";
-import { id } from "@instantdb/admin";
+import { id } from "@superlayer/admin";
 import {
   apiKeyHint,
   formatApiKey,
@@ -28,7 +28,8 @@ export type ApiKeySummary = {
 
 function apiKeyHash(key: string): string {
   return hashToken(
-    `superpaper-api-key:${key}`,
+    // Pre-rename domain separator; changing it would invalidate every stored key.
+    `projectpaper-api-key:${key}`,
     getServerEnv().OAUTH_TOKEN_PEPPER,
   );
 }

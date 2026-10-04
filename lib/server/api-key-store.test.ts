@@ -93,7 +93,7 @@ describe("API key lifecycle", () => {
     mocks.controlDb.mockReturnValue(db);
 
     const created = await createApiKey("user-id", "  My   CLI  ");
-    expect(created.key).toMatch(/^sp_[A-Za-z0-9_-]{43}$/);
+    expect(created.key).toMatch(/^pp_[A-Za-z0-9_-]{43}$/);
     expect(created.apiKey).toMatchObject({ name: "My CLI" });
     expect([...records.values()][0].keyHash).not.toContain(created.key);
     await expect(listApiKeys("user-id")).resolves.toEqual([created.apiKey]);
