@@ -414,7 +414,9 @@ export function E2EHarness({
             onSchemaChange={setSchema}
           />
         )}
-        {view === "settings" && <SettingsPage user={session.user} />}
+        {view === "settings" && (
+          <SettingsPage user={session.user} onAccountDeleted={() => {}} />
+        )}
         {view === "entity" && entitySpec && (
           <EntityPage
             key={entitySpec.name}

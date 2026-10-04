@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { apiRequest } from "@/lib/api-client";
+import { ApiError, apiRequest } from "@/lib/api-client";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import { superlayer } from "@/lib/superlayer/client";
 import {
@@ -108,6 +108,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         await dataClient.auth.signInWithToken(result.refreshToken);
         if (active) setSession({ schema: result.schema, dataClient });
       } catch (caught) {
+        // 410: the account is gone (the server may have just finished an
+        // interrupted deletion), so end the session instead of showing an error.
+        if (caught instanceof ApiError && caught.status === 410) {
+          await superlayer.auth.signOut();
+          return;
+        }
         if (active) {
           setError(
             caught instanceof Error

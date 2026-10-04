@@ -5,6 +5,7 @@ Superpaper is a personal knowledge database with a deliberately split control pl
 ## What is implemented
 
 - Superlayer email magic-code authentication and first-login data-app provisioning.
+- Self-serve account deletion in Settings, confirmed by typing the account's email address. It deletes the private data app, every control-app record the person owns, and finally their sign-in. The tenant is marked as deleting first and every step can be repeated, so an interrupted deletion finishes the next time the person opens the app instead of re-provisioning.
 - A starter Notes, Tags, and Tasks schema with many-to-many tagging and optional task-to-note links.
 - A visual schema builder with validated previews, destructive-change warnings, ten-minute plans, fingerprints, explicit rename support in the API, and stale-plan rejection.
 - Schema-derived entity routes with local-first live queries, optimistic CRUD, filtering, indexed sorting, pagination, typed dialogs, relation pickers, and delete confirmation. The workspace layout holds the session in a React context above the router, so both Superlayer clients stay connected across navigation while each route stays an ordinary App Router page.

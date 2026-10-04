@@ -189,3 +189,32 @@ test("shows who is asking for access and where approval sends the code", async (
   ).toBeVisible();
   await expect(page.getByText("cursor://")).toBeVisible();
 });
+
+test("deletes the account only after the email address is typed", async ({
+  page,
+}) => {
+  let deleteBody: unknown;
+  await page.route("**/api/api-keys", (route) =>
+    route.fulfill({ json: { apiKeys: [] } }),
+  );
+  await page.route("**/api/account", async (route) => {
+    deleteBody = route.request().postDataJSON();
+    await route.fulfill({ json: { deleted: true } });
+  });
+
+  await page.goto("/e2e-test?view=settings");
+  await page.getByRole("button", { name: "Delete account…" }).click();
+  const confirm = page.getByRole("button", {
+    name: "Delete account",
+    exact: true,
+  });
+  await expect(confirm).toBeDisabled();
+  const field = page.getByLabel("Type test@superpaper.dev to confirm");
+  await field.fill("someone@else.dev");
+  await expect(confirm).toBeDisabled();
+  await field.fill("Test@Superpaper.dev ");
+  await confirm.click();
+
+  await expect(page.getByText("Your account has been deleted.")).toBeVisible();
+  expect(deleteBody).toEqual({ confirm: "Test@Superpaper.dev" });
+});
