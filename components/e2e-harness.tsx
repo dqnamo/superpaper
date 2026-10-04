@@ -12,6 +12,7 @@ import { VIEWS_ENTITY } from "@/lib/views/spec";
 import { AppShell } from "./app-shell";
 import { type AuthActions, AuthScreen } from "./auth-screen";
 import { EntityPage } from "./entity-page";
+import { ConsentCard, type ConsentRequest } from "./oauth-consent";
 import { SchemaPage } from "./schema-page";
 import { SettingsPage } from "./settings-page";
 import { ViewPage } from "./view-page";
@@ -23,6 +24,23 @@ import {
 const mockAuth: AuthActions = {
   sendMagicCode: async () => {},
   signInWithMagicCode: async () => {},
+};
+
+const consentFixtures: Record<string, ConsentRequest> = {
+  web: {
+    clientName: "Claude",
+    destination: { kind: "web", host: "claude.ai" },
+    scopes: ["schema:read", "data:read"],
+  },
+  loopback: {
+    clientName: "Claude Code",
+    destination: { kind: "loopback", host: "localhost:33418" },
+    scopes: ["schema:read", "schema:write", "data:read", "data:write"],
+  },
+  app: {
+    destination: { kind: "app", scheme: "cursor" },
+    scopes: ["data:read"],
+  },
 };
 
 type FakeRecord = { id: string; [key: string]: unknown };
@@ -314,8 +332,16 @@ export function E2EHarness({
   probeTitle = "Browser local-first probe",
   seedRelations = false,
   viewSlug = "open-tasks",
+  redirect = "web",
 }: {
-  view: "auth" | "schema" | "entity" | "settings" | "client" | "view";
+  view:
+    | "auth"
+    | "schema"
+    | "entity"
+    | "settings"
+    | "client"
+    | "view"
+    | "consent";
   entity?: string;
   queryError?: boolean;
   appId?: string;
@@ -323,6 +349,7 @@ export function E2EHarness({
   probeTitle?: string;
   seedRelations?: boolean;
   viewSlug?: string;
+  redirect?: string;
 }) {
   const [schema, setSchema] = useState<SchemaSpec>(() =>
     structuredClone(STARTER_SCHEMA),
@@ -354,6 +381,14 @@ export function E2EHarness({
     );
   }
   if (view === "auth") return <AuthScreen auth={mockAuth} />;
+  if (view === "consent")
+    return (
+      <ConsentCard
+        email="test@superpaper.dev"
+        request={consentFixtures[redirect] ?? consentFixtures.web}
+        onDecide={() => {}}
+      />
+    );
 
   const session: WorkspaceSession = {
     user: {

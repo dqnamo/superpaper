@@ -43,14 +43,16 @@ export function isScopeSubset(
   return requested.every((scope) => granted.includes(scope));
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  return (
+    hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "localhost"
+  );
+}
+
 export function validateRedirectUri(input: string): string {
   const uri = new URL(input);
-  const loopback =
-    uri.hostname === "127.0.0.1" ||
-    uri.hostname === "[::1]" ||
-    uri.hostname === "localhost";
   const secureWeb = uri.protocol === "https:";
-  const loopbackHttp = uri.protocol === "http:" && loopback;
+  const loopbackHttp = uri.protocol === "http:" && isLoopbackHost(uri.hostname);
   const customAppScheme =
     uri.protocol !== "http:" &&
     uri.protocol !== "https:" &&
@@ -61,6 +63,25 @@ export function validateRedirectUri(input: string): string {
     );
   }
   return uri.toString();
+}
+
+export type RedirectTarget =
+  | { kind: "web"; host: string }
+  | { kind: "loopback"; host: string }
+  | { kind: "app"; scheme: string };
+
+/**
+ * Where approving an authorization request sends the code. Anyone can
+ * register a client under any name, so this is what the consent screen asks
+ * a person to check. Hosts come from the URL parser, so internationalized
+ * names show in their punycode form rather than as lookalike characters.
+ */
+export function describeRedirectTarget(redirectUri: string): RedirectTarget {
+  const uri = new URL(redirectUri);
+  if (uri.protocol !== "http:" && uri.protocol !== "https:")
+    return { kind: "app", scheme: uri.protocol.slice(0, -1) };
+  if (isLoopbackHost(uri.hostname)) return { kind: "loopback", host: uri.host };
+  return { kind: "web", host: uri.host };
 }
 
 export function pkceChallenge(verifier: string): string {

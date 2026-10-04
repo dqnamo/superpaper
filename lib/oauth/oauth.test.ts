@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeRedirectTarget,
   isScopeSubset,
   parseScopes,
   pkceChallenge,
@@ -45,6 +46,35 @@ describe("OAuth 2.1 rules", () => {
     expect(() =>
       validateRedirectUri("https://agent.example/callback#fragment"),
     ).toThrow();
+  });
+
+  it("names where an approved code will be sent", () => {
+    expect(
+      describeRedirectTarget("https://claude.ai/api/mcp/auth_callback"),
+    ).toEqual({ kind: "web", host: "claude.ai" });
+    expect(
+      describeRedirectTarget("https://agent.example:8443/callback"),
+    ).toEqual({ kind: "web", host: "agent.example:8443" });
+    // Lookalike Unicode hosts are shown as punycode, not as the spoofed name.
+    expect(describeRedirectTarget("https://аpple.com/callback")).toEqual({
+      kind: "web",
+      host: "xn--pple-43d.com",
+    });
+    expect(describeRedirectTarget("http://127.0.0.1:49152/callback")).toEqual({
+      kind: "loopback",
+      host: "127.0.0.1:49152",
+    });
+    expect(describeRedirectTarget("https://localhost/callback")).toEqual({
+      kind: "loopback",
+      host: "localhost",
+    });
+    expect(
+      describeRedirectTarget("cursor://anysphere.cursor-mcp/oauth/callback"),
+    ).toEqual({ kind: "app", scheme: "cursor" });
+    expect(describeRedirectTarget("com.example.app:/oauth/callback")).toEqual({
+      kind: "app",
+      scheme: "com.example.app",
+    });
   });
 
   it("rejects dangerous and non-callback schemes", () => {

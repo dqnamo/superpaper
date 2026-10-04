@@ -159,3 +159,33 @@ test("respects reduced motion and renders API errors", async ({ page }) => {
     });
   expect(durationMs).toBeLessThan(0.1);
 });
+
+test("shows who is asking for access and where approval sends the code", async ({
+  page,
+}) => {
+  const response = await page.goto("/e2e-test?view=consent&redirect=web");
+  expect(response?.headers()["content-security-policy"]).toBe(
+    "frame-ancestors 'none'",
+  );
+  await expect(
+    page.getByText("Signed in as test@superpaper.dev"),
+  ).toBeVisible();
+  await expect(page.getByText("Claude", { exact: true })).toBeVisible();
+  await expect(page.getByText("claude.ai", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Only continue if you started connecting from claude.ai."),
+  ).toBeVisible();
+
+  await page.goto("/e2e-test?view=consent&redirect=loopback");
+  await expect(
+    page.getByText("Allowing access returns you to an app on this computer"),
+  ).toBeVisible();
+  await expect(page.getByText("localhost:33418")).toBeVisible();
+  await expect(page.getByText(/Only continue if/)).toHaveCount(0);
+
+  await page.goto("/e2e-test?view=consent&redirect=app");
+  await expect(
+    page.getByText("An app that did not give its name wants to:"),
+  ).toBeVisible();
+  await expect(page.getByText("cursor://")).toBeVisible();
+});

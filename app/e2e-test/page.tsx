@@ -8,6 +8,7 @@ const views = new Set([
   "settings",
   "client",
   "view",
+  "consent",
 ]);
 
 export default async function E2EPage({
@@ -22,6 +23,7 @@ export default async function E2EPage({
     probeTitle?: string;
     relations?: string;
     slug?: string;
+    redirect?: string;
   }>;
 }) {
   if (process.env.E2E_TESTING !== "1") notFound();
@@ -30,7 +32,14 @@ export default async function E2EPage({
   return (
     <E2EHarness
       view={
-        view as "auth" | "schema" | "entity" | "settings" | "client" | "view"
+        view as
+          | "auth"
+          | "schema"
+          | "entity"
+          | "settings"
+          | "client"
+          | "view"
+          | "consent"
       }
       entity={params.entity ?? "notes"}
       queryError={params.error === "1"}
@@ -39,6 +48,7 @@ export default async function E2EPage({
       probeTitle={params.probeTitle}
       seedRelations={params.relations === "1"}
       viewSlug={params.slug}
+      redirect={params.redirect}
     />
   );
 }
