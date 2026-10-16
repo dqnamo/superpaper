@@ -190,4 +190,25 @@ describe("ensureTenant provisioning", () => {
       provisionAttempt: 2,
     });
   });
+
+  it("never re-provisions an account that is being deleted", async () => {
+    memory.tables.dataApps.set("record-1", {
+      id: "record-1",
+      userId: "user-1",
+      appId: "app-old",
+      encryptedAdminToken: "enc:token-old",
+      status: "deleting",
+      provisionAttempt: 1,
+      updatedAt: new Date(),
+    });
+    const { ensureTenant, resolveTenant } = await loadInstance();
+
+    await expect(ensureTenant("user-1")).rejects.toMatchObject({
+      status: 410,
+    });
+    await expect(resolveTenant("user-1")).rejects.toMatchObject({
+      status: 410,
+    });
+    expect(mocks.createApp).not.toHaveBeenCalled();
+  });
 });

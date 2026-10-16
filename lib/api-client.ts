@@ -1,3 +1,13 @@
+/** A failed API call, with the HTTP status so callers can tell causes apart. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Call a Superpaper API route with the caller's control-app refresh token.
  *
@@ -18,6 +28,7 @@ export async function apiRequest<T>(
     },
   });
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? "Request failed.");
+  if (!response.ok)
+    throw new ApiError(body.error ?? "Request failed.", response.status);
   return body as T;
 }

@@ -42,6 +42,16 @@ export type Tenant = {
   adminToken: string;
 };
 
+/**
+ * The account is being deleted. Once a deletion starts it only ever moves
+ * forward, so nothing may use or re-provision the tenant in the meantime.
+ */
+export class AccountDeletingError extends HttpError {
+  constructor() {
+    super(410, "This account is being deleted.");
+  }
+}
+
 async function findDataApp(userId: string): Promise<DataAppRecord | undefined> {
   const result = await controlDb().query({
     dataApps: { $: { where: { userId }, limit: 1 } },
@@ -130,6 +140,7 @@ async function waitForProvisioning(userId: string): Promise<Tenant> {
     const current = await findDataApp(userId);
     const resolved = current && resolvedTenant(current);
     if (resolved) return resolved;
+    if (current?.status === "deleting") throw new AccountDeletingError();
     if (current?.status === "error") break;
   }
   throw new HttpError(
@@ -140,6 +151,7 @@ async function waitForProvisioning(userId: string): Promise<Tenant> {
 
 async function provision(userId: string, email?: string): Promise<Tenant> {
   const existing = await findDataApp(userId);
+  if (existing?.status === "deleting") throw new AccountDeletingError();
   const ready = existing && resolvedTenant(existing);
   if (ready) {
     const updates: Record<string, unknown> = {};
@@ -227,11 +239,59 @@ export function ensureTenant(userId: string, email?: string): Promise<Tenant> {
 
 export async function resolveTenant(userId: string): Promise<Tenant> {
   const record = await findDataApp(userId);
+  if (record?.status === "deleting") throw new AccountDeletingError();
   const tenant = record && resolvedTenant(record);
   if (!tenant) {
     throw new HttpError(409, "Your personal data app is not ready yet.");
   }
   return tenant;
+}
+
+/**
+ * First step of deleting an account: marks the tenant so nothing uses or
+ * re-provisions it, and returns the data app to delete. Refuses while a live
+ * provisioning attempt could still create an app that would be left behind.
+ */
+export async function beginTenantDeletion(
+  userId: string,
+): Promise<{ appId?: string } | undefined> {
+  const record = await findDataApp(userId);
+  if (!record) return;
+  if (record.status === "provisioning" && !isLeaseExpired(record)) {
+    throw new HttpError(
+      409,
+      "Your private database is still being set up. Try again in a minute.",
+    );
+  }
+  if (record.status !== "deleting") {
+    await controlDb().transact(
+      controlDb().tx.dataApps[record.id].update({
+        status: "deleting",
+        updatedAt: new Date(),
+      }),
+    );
+  }
+  return { appId: record.appId };
+}
+
+/** Last step of deleting an account: drops the tenant record and its claims. */
+export async function forgetTenant(userId: string): Promise<void> {
+  const record = await findDataApp(userId);
+  if (!record) return;
+  const db = controlDb();
+  const claimKeys = Array.from(
+    { length: record.provisionAttempt ?? 0 },
+    (_, index) => `${userId}:${index + 1}`,
+  );
+  const { dataAppClaims } = claimKeys.length
+    ? await db.query({
+        dataAppClaims: { $: { where: { claimKey: { $in: claimKeys } } } },
+      })
+    : { dataAppClaims: [] };
+  await db.transact([
+    ...dataAppClaims.map((claim) => db.tx.dataAppClaims[claim.id].delete()),
+    db.tx.dataApps[record.id].delete(),
+  ]);
 }
 
 export async function tenantDb(userId: string) {

@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
 import { superlayer } from "@/lib/superlayer/client";
+import { DeleteAccountDialog } from "./delete-account-dialog";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 import { Badge, Spinner } from "./ui/status";
@@ -28,8 +29,10 @@ type CreatedApiKey = {
 
 export function SettingsPage({
   user,
+  onAccountDeleted,
 }: {
   user: { email?: string | null; refresh_token: string };
+  onAccountDeleted: () => Promise<void> | void;
 }) {
   const [copied, setCopied] = useState(false);
   const [keyCopied, setKeyCopied] = useState(false);
@@ -279,6 +282,22 @@ export function SettingsPage({
           <SignOutIcon size={15} />
           Sign out
         </Button>
+        {user.email && (
+          <div className="mt-5 flex flex-col items-start gap-3 border-t border-grayscale-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-medium">Delete account</h3>
+              <p className="mt-1 text-sm leading-6 text-grayscale-10">
+                Permanently deletes your database and everything in it, along
+                with your API keys and connected apps.
+              </p>
+            </div>
+            <DeleteAccountDialog
+              email={user.email}
+              refreshToken={user.refresh_token}
+              onDeleted={onAccountDeleted}
+            />
+          </div>
+        )}
       </section>
     </div>
   );

@@ -5,12 +5,13 @@ Superpaper is a personal knowledge database with a deliberately split control pl
 ## What is implemented
 
 - Superlayer email magic-code authentication and first-login data-app provisioning.
+- Self-serve account deletion in Settings, confirmed by typing the account's email address. It deletes the private data app, every control-app record the person owns, and finally their sign-in. The tenant is marked as deleting first and every step can be repeated, so an interrupted deletion finishes the next time the person opens the app instead of re-provisioning.
 - A starter Notes, Tags, and Tasks schema with many-to-many tagging and optional task-to-note links.
 - A visual schema builder with validated previews, destructive-change warnings, ten-minute plans, fingerprints, explicit rename support in the API, and stale-plan rejection.
 - Schema-derived entity routes with local-first live queries, optimistic CRUD, filtering, indexed sorting, pagination, typed dialogs, relation pickers, and delete confirmation. The workspace layout holds the session in a React context above the router, so both Superlayer clients stay connected across navigation while each route stays an ordinary App Router page.
 - Saved views: named, parameterized SuperQL queries over one entity. Views are stored in the caller's own data app under a reserved `_views` entity, so a view created over MCP appears in the sidebar live. The browser resolves `$param` values immediately before starting its live query, while MCP runs are resolved and validated on the server. Data apps created before query views existed are migrated additively.
 - A Chord-derived Base UI component layer, Radix gray/blue themes, system dark mode, mobile navigation, keyboard focus, press feedback, reduced motion, and property-specific transitions.
-- OAuth 2.1 discovery, dynamic public-client registration, authorization code + mandatory PKCE S256, opaque HMAC-hashed tokens, refresh rotation/family revocation, resource binding, and revocation.
+- OAuth 2.1 discovery, dynamic public-client registration, authorization code + mandatory PKCE S256, opaque HMAC-hashed tokens, refresh rotation/family revocation, resource binding, and revocation. The consent screen validates the request before rendering and shows where approval sends the code (the redirect host, a local app, or an app scheme), since anyone can register a client under any name. Pages refuse to be framed.
 - Permanent, user-managed `pp_` API keys for headless MCP clients and future API/SDK access. Keys grant full Superpaper access, are stored only as domain-separated HMAC hashes, and remain active until revoked.
 - Stateless Streamable HTTP MCP at `/mcp` using `@modelcontextprotocol/server` v2 with `schema_get`, `schema_plan`, `schema_apply`, generic Superlayer-style `query` and `transact`, plus `views_list`, `views_run`, `views_create`, `views_update`, and `views_delete`.
 
