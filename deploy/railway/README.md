@@ -15,9 +15,9 @@ browser ──HTTPS──▶ Next.js app (Vercel or similar) ──▶ PlanetSca
 - **The Next.js app** serves the UI, the API, MCP and OAuth, and runs every
   write authoritatively against Postgres.
 
-Put all three in the same region. Superpaper runs in Western Europe:
-PlanetScale **GCP europe-west4**, Railway **europe-west4** (Amsterdam), and
-Vercel functions in **fra1** (set in `vercel.json`).
+Put all three in the same region. Superpaper runs in US East: PlanetScale
+**AWS us-east-1**, Railway **us-east4** (Virginia), and Vercel functions in
+**iad1** (pinned in `vercel.json`).
 
 ## 1. PlanetScale Postgres
 
