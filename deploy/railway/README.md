@@ -22,9 +22,10 @@ Put all three in the same region. Superpaper runs in US East: PlanetScale
 ## 1. PlanetScale Postgres
 
 1. Create a **Postgres** database (version 15 or newer).
-2. In the cluster parameters:
-   - `wal_level` = `logical` (Zero replicates with logical replication),
-   - `max_connections` ≥ `100` (the default 25 is too low for Zero).
+2. In the cluster parameters set `wal_level` = `logical` (Zero replicates
+   with logical replication) and raise `max_connections` as far as the
+   cluster size allows (50 on small clusters). It doesn't change the price;
+   the zero-cache variables below cap Zero at about 20 connections.
 3. Use the **`default` role's** credentials. Roles you create yourself can't
    create replication slots.
 4. Note both connection strings:
@@ -70,6 +71,9 @@ Zero's PlanetScale notes to register the slot
    | `ZERO_ENABLE_CRUD_MUTATIONS` | `false` |
    | `ZERO_ADMIN_PASSWORD` | a long random string |
    | `PORT` | `4848` |
+   | `ZERO_NUM_SYNC_WORKERS` | `2` |
+   | `ZERO_UPSTREAM_MAX_CONNS` | `4` |
+   | `ZERO_CVR_MAX_CONNS` | `8` |
 
 The first start copies the workspace tables into the replica, which can take a
 few minutes on a large database. The health check allows up to 10 minutes.
