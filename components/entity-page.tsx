@@ -9,10 +9,11 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { id } from "@superlayer/react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
+import type { DataClient } from "@/lib/data/client";
+import { newId as id } from "@/lib/data/ids";
 import { combineClauses } from "@/lib/schema/filters";
 import type {
   EntitySpec,
@@ -20,7 +21,6 @@ import type {
   LinkSpec,
   SchemaSpec,
 } from "@/lib/schema/spec";
-import type { DataClient } from "@/lib/superlayer/data-client";
 import type { QueryTemplate, ViewSpec } from "@/lib/views/spec";
 import { Button, ButtonLink } from "./ui/button";
 import { AlertDialog, Dialog } from "./ui/dialog";
@@ -812,14 +812,17 @@ function RecordDialog({
                       value={
                         relation.has === "many" ? selected : (selected[0] ?? "")
                       }
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        // Read the options now: React clears currentTarget
+                        // before a state updater runs.
+                        const chosen = [
+                          ...event.currentTarget.selectedOptions,
+                        ].map((option) => option.value);
                         setSelections((current) => ({
                           ...current,
-                          [relation.label]: [
-                            ...event.currentTarget.selectedOptions,
-                          ].map((option) => option.value),
-                        }))
-                      }
+                          [relation.label]: chosen,
+                        }));
+                      }}
                       className="min-h-24 rounded-lg border border-grayscale-5 bg-grayscale-1 p-2 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4 dark:bg-grayscale-2"
                     >
                       <option value="">No relation</option>

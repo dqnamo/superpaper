@@ -1,13 +1,9 @@
 import { deleteAccount } from "@/lib/server/account";
-import {
-  errorResponse,
-  HttpError,
-  requireSuperlayerUser,
-} from "@/lib/server/control";
+import { errorResponse, HttpError, requireUser } from "@/lib/server/control";
 
 export async function DELETE(request: Request) {
   try {
-    const user = await requireSuperlayerUser(request);
+    const user = await requireUser(request);
     const body = await request.json().catch(() => ({}));
     // The person types their email address to confirm, in the API as in the UI.
     const confirm =

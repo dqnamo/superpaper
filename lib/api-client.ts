@@ -9,10 +9,8 @@ export class ApiError extends Error {
 }
 
 /**
- * Call a Superpaper API route with the caller's control-app refresh token.
- *
- * The control app authenticates the person; every route re-verifies the token
- * server side before touching a tenant.
+ * Call a Superpaper API route with the caller's session token. Every route
+ * re-verifies the token server side.
  */
 export async function apiRequest<T>(
   refreshToken: string,

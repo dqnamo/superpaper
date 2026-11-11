@@ -1,37 +1,14 @@
 import "server-only";
-import type { User } from "@superlayer/admin";
-import {
-  normalizeHeadlessEmail,
-  normalizeMagicCode,
-} from "@/lib/api-keys/headless-auth";
 import { createApiKey } from "./api-key-store";
-import { controlDb, HttpError } from "./control";
-import { ensureTenant } from "./tenant";
+import { sendSignInCode, verifySignInCode } from "./auth";
 
-function validation<T>(normalize: (value: unknown) => T, value: unknown): T {
-  try {
-    return normalize(value);
-  } catch (error) {
-    throw new HttpError(
-      400,
-      error instanceof Error ? error.message : "Invalid request.",
-    );
-  }
-}
-
+/**
+ * Headless sign-up for MCP clients and scripts: mailbox ownership is proven
+ * with the same emailed code as the web app, and the reward is a `pp_` API
+ * key instead of a browser session.
+ */
 export async function requestHeadlessMagicCode(emailInput: unknown) {
-  const email = validation(normalizeHeadlessEmail, emailInput);
-  try {
-    // The admin SDK response includes the code. Deliberately discard it so
-    // possession of the mailbox remains the proof of account ownership.
-    await controlDb().auth.sendMagicCode(email);
-  } catch {
-    throw new HttpError(
-      429,
-      "Could not send a magic code. Wait a moment and try again.",
-    );
-  }
-  return { sent: true as const };
+  return sendSignInCode(emailInput);
 }
 
 export async function exchangeHeadlessMagicCode(input: {
@@ -39,18 +16,10 @@ export async function exchangeHeadlessMagicCode(input: {
   code: unknown;
   name?: unknown;
 }) {
-  const email = validation(normalizeHeadlessEmail, input.email);
-  const code = validation(normalizeMagicCode, input.code);
-  let result: { user: User; created: boolean };
-  try {
-    result = await controlDb().auth.checkMagicCode(email, code);
-  } catch {
-    throw new HttpError(401, "The magic code is invalid or expired.");
-  }
-  await ensureTenant(result.user.id, result.user.email ?? email);
+  const { user, created } = await verifySignInCode(input.email, input.code);
   const credential = await createApiKey(
-    result.user.id,
+    user.id,
     input.name ?? "Headless API access",
   );
-  return { ...credential, accountCreated: result.created };
+  return { ...credential, accountCreated: created };
 }

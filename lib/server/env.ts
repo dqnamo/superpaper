@@ -1,13 +1,24 @@
 import "server-only";
 import { z } from "zod";
 
+/** An optional variable; set-but-empty (as in .env.example) counts as unset. */
+const optional = (schema: z.ZodString) =>
+  z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    schema.optional(),
+  );
+
 const serverEnvSchema = z.object({
-  NEXT_PUBLIC_SUPERLAYER_APP_ID: z.string().uuid(),
-  SUPERLAYER_APP_ADMIN_TOKEN: z.string().min(1),
-  SUPERLAYER_PLATFORM_TOKEN: z.string().min(1),
-  DATA_APP_ENCRYPTION_KEY: z.string().min(1),
+  /** Pooled Postgres URL used by the app and Zero's mutate endpoint. */
+  DATABASE_URL: z.string().min(1),
+  /** zero-cache's public URL, sent to the browser. */
+  NEXT_PUBLIC_ZERO_CACHE_URL: z.string().url(),
+  /** Pepper for hashing OAuth tokens, API keys, sessions, and sign-in codes. */
   OAUTH_TOKEN_PEPPER: z.string().min(16),
   APP_ORIGIN: z.string().url(),
+  /** Sends sign-in codes. Without it, codes are printed to the server log. */
+  RESEND_API_KEY: optional(z.string().min(1)),
+  EMAIL_FROM: optional(z.string().min(3)),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

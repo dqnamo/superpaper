@@ -1,30 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  sendMagicCode: vi.fn(),
-  checkMagicCode: vi.fn(),
+  sendSignInCode: vi.fn(),
+  verifySignInCode: vi.fn(),
   createApiKey: vi.fn(),
-  ensureTenant: vi.fn(),
 }));
 
-vi.mock("./control", () => ({
-  controlDb: () => ({
-    auth: {
-      sendMagicCode: mocks.sendMagicCode,
-      checkMagicCode: mocks.checkMagicCode,
-    },
-  }),
-  HttpError: class HttpError extends Error {
-    constructor(
-      public status: number,
-      message: string,
-    ) {
-      super(message);
-    }
-  },
+vi.mock("./auth", () => ({
+  sendSignInCode: mocks.sendSignInCode,
+  verifySignInCode: mocks.verifySignInCode,
 }));
 vi.mock("./api-key-store", () => ({ createApiKey: mocks.createApiKey }));
-vi.mock("./tenant", () => ({ ensureTenant: mocks.ensureTenant }));
 
 import {
   exchangeHeadlessMagicCode,
@@ -33,8 +19,8 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.sendMagicCode.mockResolvedValue({ code: "server-only-code" });
-  mocks.checkMagicCode.mockResolvedValue({
+  mocks.sendSignInCode.mockResolvedValue({ sent: true });
+  mocks.verifySignInCode.mockResolvedValue({
     user: { id: "user-id", email: "person@example.com" },
     created: true,
   });
@@ -45,14 +31,14 @@ beforeEach(() => {
 });
 
 describe("headless API-key authentication", () => {
-  it("sends a magic code without returning it", async () => {
+  it("sends a sign-in code without returning it", async () => {
     await expect(
       requestHeadlessMagicCode("Person@Example.com"),
     ).resolves.toEqual({ sent: true });
-    expect(mocks.sendMagicCode).toHaveBeenCalledWith("person@example.com");
+    expect(mocks.sendSignInCode).toHaveBeenCalledWith("Person@Example.com");
   });
 
-  it("provisions new accounts and returns a named API key", async () => {
+  it("returns a named API key and whether the account is new", async () => {
     await expect(
       exchangeHeadlessMagicCode({
         email: "person@example.com",
@@ -64,14 +50,32 @@ describe("headless API-key authentication", () => {
       apiKey: { id: "key-id" },
       accountCreated: true,
     });
-    expect(mocks.checkMagicCode).toHaveBeenCalledWith(
+    expect(mocks.verifySignInCode).toHaveBeenCalledWith(
       "person@example.com",
       "123456",
     );
-    expect(mocks.ensureTenant).toHaveBeenCalledWith(
-      "user-id",
-      "person@example.com",
-    );
     expect(mocks.createApiKey).toHaveBeenCalledWith("user-id", "CI");
+  });
+
+  it("uses a default key name and reports existing accounts", async () => {
+    mocks.verifySignInCode.mockResolvedValue({
+      user: { id: "user-id", email: "person@example.com" },
+      created: false,
+    });
+    await expect(
+      exchangeHeadlessMagicCode({ email: "person@example.com", code: "1" }),
+    ).resolves.toMatchObject({ accountCreated: false });
+    expect(mocks.createApiKey).toHaveBeenCalledWith(
+      "user-id",
+      "Headless API access",
+    );
+  });
+
+  it("issues no key when the code is rejected", async () => {
+    mocks.verifySignInCode.mockRejectedValue(new Error("invalid code"));
+    await expect(
+      exchangeHeadlessMagicCode({ email: "person@example.com", code: "1" }),
+    ).rejects.toThrow("invalid code");
+    expect(mocks.createApiKey).not.toHaveBeenCalled();
   });
 });

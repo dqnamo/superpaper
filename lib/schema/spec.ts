@@ -9,12 +9,10 @@ export const FIELD_TYPES = [
 ] as const;
 
 /**
- * Entity that stores saved views inside each tenant data app.
+ * Reserved name for saved views (stored in their own `views` table).
  *
  * User-authored identifiers must start with a letter, so this name can never
  * collide with an entity somebody creates through the schema builder or MCP.
- * It is injected when compiling a schema for Superlayer and stripped when reading
- * one back, so it never appears in a `SchemaSpec`.
  */
 export const VIEWS_ENTITY = "_views";
 

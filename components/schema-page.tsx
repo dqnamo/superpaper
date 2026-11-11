@@ -112,8 +112,8 @@ export function SchemaPage({
             Shape your database
           </h1>
           <p className="mt-1 max-w-xl text-sm leading-6 text-grayscale-10">
-            Entities become pages in the sidebar. Preview every Superlayer
-            migration before it changes your data.
+            Entities become pages in the sidebar. Preview every migration before
+            it changes your data.
           </p>
         </div>
         <div className="flex gap-2">
@@ -513,7 +513,7 @@ export function SchemaPage({
                   ))
                 ) : (
                   <li className="text-sm text-grayscale-10">
-                    Superlayer found no changes.
+                    No changes found.
                   </li>
                 )}
               </ol>

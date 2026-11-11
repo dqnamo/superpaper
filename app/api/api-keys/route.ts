@@ -1,10 +1,9 @@
 import { createApiKey, listApiKeys } from "@/lib/server/api-key-store";
-import { errorResponse, requireSuperlayerUser } from "@/lib/server/control";
-import { ensureTenant } from "@/lib/server/tenant";
+import { errorResponse, requireUser } from "@/lib/server/control";
 
 export async function GET(request: Request) {
   try {
-    const user = await requireSuperlayerUser(request);
+    const user = await requireUser(request);
     return Response.json(
       { apiKeys: await listApiKeys(user.id) },
       { headers: { "cache-control": "no-store" } },
@@ -16,8 +15,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireSuperlayerUser(request);
-    await ensureTenant(user.id, user.email ?? undefined);
+    const user = await requireUser(request);
     const body = await request.json();
     return Response.json(await createApiKey(user.id, body.name), {
       status: 201,

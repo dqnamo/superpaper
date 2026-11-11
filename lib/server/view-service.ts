@@ -1,20 +1,19 @@
 import "server-only";
-import { id } from "@superlayer/admin";
+import { MAX_RESPONSE_BYTES } from "@/lib/data/query";
 import { resolveViewQuery } from "@/lib/views/query-template";
 import {
   parseViewRecord,
   slugify,
   sortViews,
-  VIEWS_ENTITY,
   type ViewSpec,
   ViewValidationError,
   viewCreateSchema,
   viewUpdateSchema,
 } from "@/lib/views/spec";
 import { HttpError } from "./control";
-import { normalizeDataQuery, queryDataWithDb } from "./data-service";
+import { normalizeDataQuery, runQuery } from "./data-service";
+import { sql } from "./db";
 import { getLiveSchema } from "./schema-service";
-import { tenantDb } from "./tenant";
 
 const MAX_VIEWS = 500;
 
@@ -30,22 +29,28 @@ function asHttpError<T>(run: () => T): T {
   }
 }
 
-function withoutUndefined(
-  payload: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(payload).filter(([, value]) => value !== undefined),
-  );
+type ViewRow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  query: unknown;
+  parameters: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+function toSpec(row: ViewRow): ViewSpec {
+  return parseViewRecord(row as unknown as Record<string, unknown>);
 }
 
 async function readViews(userId: string): Promise<ViewSpec[]> {
-  const db = await tenantDb(userId);
-  const result = await db.query({
-    [VIEWS_ENTITY]: { $: { limit: MAX_VIEWS, order: { createdAt: "desc" } } },
-  });
-  const rows =
-    (result as Record<string, Record<string, unknown>[]>)[VIEWS_ENTITY] ?? [];
-  return sortViews(rows.map(parseViewRecord));
+  const rows = await sql()<ViewRow[]>`
+    select id, name, slug, description, query, parameters,
+           created_at as "createdAt", updated_at as "updatedAt"
+    from views where user_id = ${userId}
+    order by created_at desc limit ${MAX_VIEWS}`;
+  return sortViews(rows.map(toSpec));
 }
 
 export async function listViews(userId: string): Promise<ViewSpec[]> {
@@ -53,26 +58,24 @@ export async function listViews(userId: string): Promise<ViewSpec[]> {
 }
 
 export async function getView(userId: string, slug: string): Promise<ViewSpec> {
-  const db = await tenantDb(userId);
-  const result = await db.query({
-    [VIEWS_ENTITY]: { $: { where: { slug }, limit: 1 } },
-  });
-  const row = (result as Record<string, Record<string, unknown>[]>)[
-    VIEWS_ENTITY
-  ]?.[0];
+  const [row] = await sql()<ViewRow[]>`
+    select id, name, slug, description, query, parameters,
+           created_at as "createdAt", updated_at as "updatedAt"
+    from views where user_id = ${userId} and slug = ${slug}`;
   if (!row) throw new HttpError(404, `Unknown view: ${slug}`);
-  return parseViewRecord(row);
+  return toSpec(row);
 }
 
 async function assertSlugAvailable(userId: string, slug: string) {
-  const db = await tenantDb(userId);
-  const result = await db.query({
-    [VIEWS_ENTITY]: { $: { where: { slug }, limit: 1 } },
-  });
-  const taken = (result as Record<string, unknown[]>)[VIEWS_ENTITY]?.length;
+  const [taken] = await sql()`
+    select 1 from views where user_id = ${userId} and slug = ${slug}`;
   if (taken) {
     throw new HttpError(409, `A view named "${slug}" already exists.`);
   }
+}
+
+function isUniqueViolation(error: unknown) {
+  return (error as { code?: string })?.code === "23505";
 }
 
 export async function createView(
@@ -99,21 +102,17 @@ export async function createView(
     }
   }
 
-  const db = await tenantDb(userId);
-  const now = new Date();
-  await db.transact(
-    db.tx[VIEWS_ENTITY][id()].update(
-      withoutUndefined({
-        name: parsed.name,
-        slug,
-        description: parsed.description,
-        query: parsed.query,
-        parameters: parsed.parameters,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    ),
-  );
+  try {
+    await sql()`
+      insert into views (id, user_id, slug, name, description, query, parameters)
+      values (${crypto.randomUUID()}, ${userId}, ${slug}, ${parsed.name},
+        ${parsed.description ?? null}, ${sql().json(parsed.query as never)},
+        ${parsed.parameters ? sql().json(parsed.parameters as never) : null})`;
+  } catch (error) {
+    if (isUniqueViolation(error))
+      throw new HttpError(409, `A view named "${slug}" already exists.`);
+    throw error;
+  }
   return getView(userId, slug);
 }
 
@@ -141,20 +140,26 @@ export async function updateView(
     await assertSlugAvailable(userId, parsed.slug);
     nextSlug = parsed.slug;
   }
+  const description =
+    parsed.description === undefined
+      ? (current.description ?? null)
+      : parsed.description;
 
-  const db = await tenantDb(userId);
-  await db.transact(
-    db.tx[VIEWS_ENTITY][current.id].update(
-      withoutUndefined({
-        name: parsed.name,
-        slug: nextSlug === current.slug ? undefined : nextSlug,
-        description: parsed.description,
-        query: parsed.query,
-        parameters: parsed.parameters,
-        updatedAt: new Date(),
-      }),
-    ),
-  );
+  try {
+    await sql()`
+      update views set
+        name = ${parsed.name ?? current.name},
+        slug = ${nextSlug},
+        description = ${description},
+        query = ${sql().json(nextQuery as never)},
+        parameters = ${nextParameters ? sql().json(nextParameters as never) : null},
+        updated_at = now()
+      where id = ${current.id} and user_id = ${userId}`;
+  } catch (error) {
+    if (isUniqueViolation(error))
+      throw new HttpError(409, `A view named "${nextSlug}" already exists.`);
+    throw error;
+  }
   return getView(userId, nextSlug);
 }
 
@@ -163,8 +168,7 @@ export async function deleteView(
   slug: string,
 ): Promise<{ slug: string; deleted: true }> {
   const view = await getView(userId, slug);
-  const db = await tenantDb(userId);
-  await db.transact(db.tx[VIEWS_ENTITY][view.id].delete());
+  await sql()`delete from views where id = ${view.id} and user_id = ${userId}`;
   return { slug, deleted: true };
 }
 
@@ -184,14 +188,13 @@ export async function runView(
       timezone: options.timezone,
     }),
   );
-  const result = await queryDataWithDb(
-    schema,
-    await tenantDb(userId),
-    resolved.query,
-  );
-  return {
-    view,
-    query: normalizeDataQuery(schema, resolved.query),
-    data: result.data,
-  };
+  const query = asHttpError(() => normalizeDataQuery(schema, resolved.query));
+  const data = await runQuery(userId, schema, query);
+  if (JSON.stringify(data).length > MAX_RESPONSE_BYTES) {
+    throw new HttpError(
+      413,
+      "View result is too large. Lower its limit or add filters.",
+    );
+  }
+  return { view, query, data };
 }

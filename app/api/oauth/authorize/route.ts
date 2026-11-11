@@ -1,11 +1,9 @@
-import { errorResponse, requireSuperlayerUser } from "@/lib/server/control";
+import { errorResponse, requireUser } from "@/lib/server/control";
 import { finishAuthorization } from "@/lib/server/oauth-store";
-import { ensureTenant } from "@/lib/server/tenant";
 
 export async function POST(request: Request) {
   try {
-    const user = await requireSuperlayerUser(request);
-    await ensureTenant(user.id, user.email ?? undefined);
+    const user = await requireUser(request);
     const body = await request.json();
     const redirect = await finishAuthorization(user.id, {
       clientId: body.clientId,

@@ -5,9 +5,10 @@ export default defineConfig({
   fullyParallel: true,
   use: { baseURL: "http://127.0.0.1:3100", trace: "on-first-retry" },
   webServer: {
-    command: "E2E_TESTING=1 SUPERLAYER_PLATFORM_TOKEN=e2e pnpm dev --port 3100",
+    command: "E2E_TESTING=1 pnpm dev --port 3100",
     url: "http://127.0.0.1:3100",
     reuseExistingServer: false,
+    timeout: 180_000,
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

@@ -2,18 +2,16 @@
 
 import { SettingsPage } from "@/components/settings-page";
 import { useWorkspace } from "@/components/workspace-provider";
-import { superlayer } from "@/lib/superlayer/client";
+import { auth } from "@/lib/auth/client";
 
 export default function SettingsRoute() {
-  const { user, dataClient } = useWorkspace();
+  const { user } = useWorkspace();
   return (
     <SettingsPage
       user={user}
       onAccountDeleted={async () => {
-        // Signing out of the data app clears its cached records from this
-        // browser; signing out of the control app returns to the sign-in page.
-        await dataClient.auth.signOut().catch(() => {});
-        await superlayer.auth.signOut();
+        // Clears the synced copy from this browser and returns to sign-in.
+        await auth.signOut();
       }}
     />
   );

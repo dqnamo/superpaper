@@ -12,9 +12,6 @@ export { VIEWS_ENTITY };
 
 export const VIEW_LIMIT_MAX = 100;
 
-/** Bumped when the `_views` entity shape changes, to trigger a backfill push. */
-export const VIEWS_SCHEMA_VERSION = 3;
-
 export type QueryTemplate = Record<string, unknown>;
 export type ViewParameters = Record<string, unknown>;
 
@@ -85,7 +82,10 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 function isoDate(value: unknown): string | undefined {
   if (!value) return;
-  const date = value instanceof Date ? value : new Date(String(value));
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(typeof value === "number" ? value : String(value));
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 

@@ -1,10 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { init } from "@superlayer/admin";
+import postgres from "postgres";
 
 function localEnv(name) {
   if (process.env[name]) return process.env[name];
@@ -35,11 +35,33 @@ const origin = (process.env.APP_ORIGIN ?? "https://superpaper.app").replace(
 const resource = `${origin}/mcp`;
 const redirectUri = "https://example.com/superpaper-oauth-smoke";
 const email = process.env.SMOKE_USER_EMAIL ?? "jp@interface.london";
-const control = init({
-  appId: localEnv("NEXT_PUBLIC_SUPERLAYER_APP_ID"),
-  adminToken: localEnv("SUPERLAYER_APP_ADMIN_TOKEN"),
-});
-const superlayerRefreshToken = await control.auth.createToken({ email });
+/**
+ * Signs the smoke user in without a mailbox: creates (or reuses) the account
+ * and writes a short-lived session row directly, hashed exactly as
+ * lib/server/auth.ts does. Needs DATABASE_URL and OAUTH_TOKEN_PEPPER for the
+ * target deployment.
+ */
+async function createSmokeSession() {
+  const sql = postgres(localEnv("DATABASE_URL"), { max: 1, prepare: false });
+  try {
+    const [user] = await sql`
+      insert into users (id, email) values (${randomUUID()}, ${email})
+      on conflict (email) do update set email = excluded.email
+      returning id`;
+    const token = `sps_${randomBytes(32).toString("base64url")}`;
+    const tokenHash = createHmac("sha256", localEnv("OAUTH_TOKEN_PEPPER"))
+      .update(`superpaper-session:${token}`)
+      .digest("base64url");
+    await sql`
+      insert into sessions (id, user_id, token_hash, expires_at)
+      values (${randomUUID()}, ${user.id}, ${tokenHash},
+              ${new Date(Date.now() + 15 * 60_000)})`;
+    return token;
+  } finally {
+    await sql.end();
+  }
+}
+const sessionToken = await createSmokeSession();
 
 const invalidRegistration = await fetch(`${origin}/oauth/register`, {
   method: "POST",
@@ -77,7 +99,7 @@ async function authorize(scope) {
     await fetch(`${origin}/api/oauth/authorize`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${superlayerRefreshToken}`,
+        authorization: `Bearer ${sessionToken}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({
@@ -162,8 +184,8 @@ const readTransport = new StreamableHTTPClientTransport(new URL(resource), {
 });
 await readClient.connect(readTransport);
 const denied = await readClient.callTool({
-  name: "records_list",
-  arguments: { entity: "notes" },
+  name: "query",
+  arguments: { query: { notes: {} } },
 });
 assert(denied.isError, "A read-only token received data:read access.");
 await readClient.close();

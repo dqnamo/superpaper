@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { superlayer } from "@/lib/superlayer/client";
+import { auth as defaultAuth } from "@/lib/auth/client";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 
@@ -14,7 +14,7 @@ export type AuthActions = {
 };
 
 export function AuthScreen({
-  auth = superlayer.auth,
+  auth = defaultAuth,
 }: {
   auth?: AuthActions;
 } = {}) {
@@ -65,7 +65,7 @@ export function AuthScreen({
           </p>
         </div>
         <p className="text-xs text-grayscale-9">
-          One isolated Superlayer app per account.
+          Synced to this browser, so it opens instantly and works offline.
         </p>
       </section>
       <section className="grid place-items-center p-6">

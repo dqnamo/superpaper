@@ -149,7 +149,7 @@ test("explains an unknown view slug", async ({ page }) => {
 test("respects reduced motion and renders API errors", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/e2e-test?view=entity&entity=notes&error=1");
-  await expect(page.getByText("Data app unavailable.")).toBeVisible();
+  await expect(page.getByText("Workspace unavailable.")).toBeVisible();
   const durationMs = await page
     .getByRole("button", { name: "New record" })
     .first()

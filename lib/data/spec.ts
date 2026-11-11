@@ -70,5 +70,23 @@ export const dataTransactInputSchema = z.object({
     .describe("Validate and resolve IDs without committing any changes."),
 });
 
-export type TransactionOperation = z.infer<typeof transactionOperationSchema>;
+/**
+ * What the browser's `transact` mutator accepts: the public operations plus
+ * `upsert`, which creates the record or merges into it. Not offered over MCP.
+ */
+export const mutationOperationSchema = z.union([
+  transactionOperationSchema,
+  z.object({
+    action: z.literal("upsert"),
+    entity: entityName,
+    id: z.string().uuid(),
+    data,
+  }),
+]);
+
+export const mutationInputSchema = z.object({
+  operations: z.array(mutationOperationSchema).min(1).max(500),
+});
+
+export type TransactionOperation = z.infer<typeof mutationOperationSchema>;
 export type DataTransactInput = z.infer<typeof dataTransactInputSchema>;
