@@ -121,3 +121,33 @@ Keep the Superlayer apps, untouched, until the shutdown date. The export never w
 - **`created_at`.** Superlayer's `serverCreatedAt` can't be read through the admin query API. A record's `created_at` and `updated_at` therefore come from its own `createdAt`/`updatedAt` fields when it has them. Otherwise the import time is used. Saved views use their stored timestamps.
 - **Cardinality.** Has-one links are copied as stored. If a has-one side has more than one link, the import warns but doesn't drop anything.
 - **Untested against live Superlayer.** The exporter was only exercised against a local mock of the admin and platform HTTP APIs. Do a rehearsal export against production (it's read-only) and check the counts before the real run.
+
+## Exporting without the deployment's secrets
+
+Vercel "sensitive" variables can't be read back, so the Superlayer secrets in
+the old deployment may be unrecoverable. Superlayer keeps everything the
+exporter needs in its own database instead: `app_admin_tokens` holds each
+app's admin token, and `attrs` describes each app's schema. Build an access
+file from those and pass it with `--access`:
+
+```json
+{
+  "controlAppId": "<control app id>",
+  "controlAdminToken": "<token from app_admin_tokens>",
+  "apps": {
+    "<data app id>": { "adminToken": "<token>", "schema": { "entities": [], "links": [] } }
+  }
+}
+```
+
+```bash
+node scripts/migration/export-superlayer.ts --access ./superlayer-access.json --out ./superlayer-export
+```
+
+Schema from `attrs` (skip `deletion_marked_at` rows, `$` entities, `_views`
+and each entity's `id` attribute): `value_type = 'blob'` rows are fields
+(`checked_data_type`, else `metadata.derivedType.type`, else `json`;
+`optional = not is_required`); `value_type = 'ref'` rows are links from
+`etype.label` (`cardinality`) to `reverse_etype.reverse_label` (`one` when
+`is_unique`), named `<etype><Label>`. The access file holds admin tokens, so
+keep it private and delete it after the migration.

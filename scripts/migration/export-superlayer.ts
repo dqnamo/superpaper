@@ -13,6 +13,12 @@
  *   DATA_APP_ENCRYPTION_KEY        decrypts each data app's admin token
  *   SUPERLAYER_API_URI             optional, overrides https://api.superlayer.dev
  *
+ * Or pass `--access <file>` instead of the four secrets: a JSON file of
+ *   { controlAppId, controlAdminToken,
+ *     apps: { [appId]: { adminToken, schema: SchemaSpec } } }
+ * read from Superlayer's own database (app_admin_tokens, attrs). Use this when
+ * the deployment's secrets are write-only, e.g. Vercel "sensitive" variables.
+ *
  * Writes:
  *   <out>/control.json         users, API keys, OAuth clients/grants/tokens
  *   <out>/users/<userId>.json  one per user with a ready data app: schema,
@@ -25,6 +31,7 @@
  * TypeScript and copies the little app logic it needs instead of importing it.
  */
 import { createDecipheriv } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -106,8 +113,18 @@ const { values: args } = parseArgs({
     out: { type: "string", default: "./superlayer-export" },
     user: { type: "string", multiple: true },
     "page-size": { type: "string", default: "500" },
+    access: { type: "string" },
   },
 });
+
+type AccessFile = {
+  controlAppId: string;
+  controlAdminToken: string;
+  apps: Record<string, { adminToken: string; schema: SchemaSpec }>;
+};
+const access: AccessFile | undefined = args.access
+  ? JSON.parse(readFileSync(String(args.access), "utf8"))
+  : undefined;
 
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -118,10 +135,12 @@ function requireEnv(name: string): string {
   return value;
 }
 
-const controlAppId = requireEnv("NEXT_PUBLIC_SUPERLAYER_APP_ID");
-const controlAdminToken = requireEnv("SUPERLAYER_APP_ADMIN_TOKEN");
-const platformToken = requireEnv("SUPERLAYER_PLATFORM_TOKEN");
-const encryptionKey = requireEnv("DATA_APP_ENCRYPTION_KEY");
+const controlAppId =
+  access?.controlAppId ?? requireEnv("NEXT_PUBLIC_SUPERLAYER_APP_ID");
+const controlAdminToken =
+  access?.controlAdminToken ?? requireEnv("SUPERLAYER_APP_ADMIN_TOKEN");
+const platformToken = access ? "" : requireEnv("SUPERLAYER_PLATFORM_TOKEN");
+const encryptionKey = access ? "" : requireEnv("DATA_APP_ENCRYPTION_KEY");
 const apiURI = process.env.SUPERLAYER_API_URI?.trim() || undefined;
 const pageSize = Number(args["page-size"]);
 if (!Number.isInteger(pageSize) || pageSize < 1) {
@@ -382,19 +401,27 @@ async function exportUser(
   dataApp: Row,
 ): Promise<UserExport> {
   const appId = String(dataApp.appId);
-  const adminToken = decryptSecret(
-    String(dataApp.encryptedAdminToken),
-    encryptionKey,
-  );
-  const platform = new PlatformApi({
-    auth: { token: platformToken },
-    ...(apiURI ? { apiURI } : {}),
-  });
-  const { schema: runtimeSchema } = await withRetry(`schema ${appId}`, () =>
-    platform.getSchema(appId),
-  );
-  const runtime = runtimeSchema as unknown as RuntimeSchema;
-  const schema = superlayerSchemaToSpec(runtime);
+  let adminToken: string;
+  let schema: SchemaSpec;
+  if (access) {
+    const entry = access.apps[appId];
+    if (!entry) throw new Error(`--access has no entry for data app ${appId}.`);
+    adminToken = entry.adminToken;
+    schema = normalizeSchemaSpec(entry.schema);
+  } else {
+    adminToken = decryptSecret(
+      String(dataApp.encryptedAdminToken),
+      encryptionKey,
+    );
+    const platform = new PlatformApi({
+      auth: { token: platformToken },
+      ...(apiURI ? { apiURI } : {}),
+    });
+    const { schema: runtimeSchema } = await withRetry(`schema ${appId}`, () =>
+      platform.getSchema(appId),
+    );
+    schema = superlayerSchemaToSpec(runtimeSchema as unknown as RuntimeSchema);
+  }
   const query = adminQuery(appId, adminToken);
 
   const records: ExportedRecord[] = [];
@@ -433,9 +460,8 @@ async function exportUser(
     }
   }
 
-  const views = runtime.entities[VIEWS_ENTITY]
-    ? await queryAll(query, VIEWS_ENTITY)
-    : [];
+  // A data app without the views entity simply returns no rows.
+  const views = await queryAll(query, VIEWS_ENTITY);
 
   return {
     formatVersion: 1,
