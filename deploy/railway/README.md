@@ -15,7 +15,9 @@ browser ──HTTPS──▶ Next.js app (Vercel or similar) ──▶ PlanetSca
 - **The Next.js app** serves the UI, the API, MCP and OAuth, and runs every
   write authoritatively against Postgres.
 
-Put all three in the same region.
+Put all three in the same region. Superpaper runs in Western Europe:
+PlanetScale **GCP europe-west4**, Railway **europe-west4** (Amsterdam), and
+Vercel functions in **fra1** (set in `vercel.json`).
 
 ## 1. PlanetScale Postgres
 
@@ -46,9 +48,10 @@ Zero's PlanetScale notes to register the slot
 
 ## 2. zero-cache on Railway
 
-1. New service → **GitHub repo** → this repository, root directory
-   `deploy/railway`. `railway.json` builds `Dockerfile` (the pinned
-   `rocicorp/zero` image), runs one replica and health-checks `/keepalive`.
+1. New service from the Docker image `rocicorp/zero:1.11.5` (the version
+   pinned in `deploy/railway/Dockerfile`), or from this repository with root
+   directory `deploy/railway`, where `railway.json` sets the same options.
+   Run one replica, health-check `/keepalive` with a 600 s timeout.
 2. **Add a volume** mounted at `/data`. The replica lives there, and keeping
    it across deploys saves a full re-sync.
 3. **Networking:** generate a public domain on port **4848**. WebSockets work
