@@ -92,8 +92,11 @@ Set these on the app's host (Vercel or similar):
 | `NEXT_PUBLIC_ZERO_CACHE_URL` | `https://<railway-domain>` |
 | `OAUTH_TOKEN_PEPPER` | **the same value as the Superlayer deployment** (existing API keys and MCP connections depend on it) |
 | `APP_ORIGIN` | **the same origin as before** (OAuth tokens are bound to `${APP_ORIGIN}/mcp`) |
-| `RESEND_API_KEY` | Resend API key for sign-in emails |
-| `EMAIL_FROM` | e.g. `Superpaper <login@your-domain>` on a Resend-verified domain |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account that sends sign-in emails |
+| `CLOUDFLARE_EMAIL_API_TOKEN` | API token with Email Sending permission |
+| `EMAIL_FROM` | e.g. `Superpaper <login@mail.your-domain>` on an enabled Cloudflare sending domain |
+
+(`RESEND_API_KEY` works instead of the two Cloudflare variables.)
 
 The old `NEXT_PUBLIC_SUPERLAYER_APP_ID`, `SUPERLAYER_*` and
 `DATA_APP_ENCRYPTION_KEY` variables are no longer read by the app. Keep them

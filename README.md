@@ -30,7 +30,9 @@ pnpm dev:zero                  # zero-cache on :4848 (separate terminal)
 pnpm dev                       # the app on :3000
 ```
 
-Without `RESEND_API_KEY`, sign-in codes are printed in the `pnpm dev` log.
+Sign-in codes are sent with Cloudflare Email Sending (`CLOUDFLARE_ACCOUNT_ID`,
+`CLOUDFLARE_EMAIL_API_TOKEN`, `EMAIL_FROM`). Without them, codes are printed in
+the `pnpm dev` log.
 Deploying to PlanetScale and Railway is covered in
 [`deploy/railway/README.md`](deploy/railway/README.md), and moving existing
 data off Superlayer in [`scripts/migration/README.md`](scripts/migration/README.md).

@@ -16,7 +16,10 @@ const serverEnvSchema = z.object({
   /** Pepper for hashing OAuth tokens, API keys, sessions, and sign-in codes. */
   OAUTH_TOKEN_PEPPER: z.string().min(16),
   APP_ORIGIN: z.string().url(),
-  /** Sends sign-in codes. Without it, codes are printed to the server log. */
+  /** Cloudflare Email Sending for sign-in codes (preferred). */
+  CLOUDFLARE_ACCOUNT_ID: optional(z.string().min(1)),
+  CLOUDFLARE_EMAIL_API_TOKEN: optional(z.string().min(1)),
+  /** Resend, used when Cloudflare isn't configured. */
   RESEND_API_KEY: optional(z.string().min(1)),
   EMAIL_FROM: optional(z.string().min(3)),
 });
