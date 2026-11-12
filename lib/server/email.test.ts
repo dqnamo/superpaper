@@ -26,6 +26,25 @@ describe("sign-in email", () => {
     }
   }
 
+  it("prefers the email Worker", async () => {
+    env({
+      EMAIL_WORKER_URL: "https://superpaper-email.example.workers.dev",
+      EMAIL_WORKER_SECRET: "worker-secret-worker-secret",
+      CLOUDFLARE_ACCOUNT_ID: "acct",
+      CLOUDFLARE_EMAIL_API_TOKEN: "ignored",
+    });
+    await sendSignInCodeEmail("person@example.com", "123456");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://superpaper-email.example.workers.dev");
+    expect(init.headers.authorization).toBe(
+      "Bearer worker-secret-worker-secret",
+    );
+    expect(JSON.parse(init.body)).toMatchObject({
+      to: "person@example.com",
+      subject: "Your Superpaper code: 123456",
+    });
+  });
+
   it("sends through Cloudflare Email Sending when configured", async () => {
     env({
       CLOUDFLARE_ACCOUNT_ID: "acct",

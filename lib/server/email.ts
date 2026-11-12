@@ -2,10 +2,15 @@ import "server-only";
 import { getServerEnv } from "./env";
 
 /**
- * Sends the sign-in code. Uses Cloudflare Email Sending when
- * CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN are set, otherwise
- * Resend when RESEND_API_KEY is set. In local development with neither, the
- * code is printed to the server log instead.
+ * Sends the sign-in code, through the first configured provider:
+ *
+ * 1. EMAIL_WORKER_URL + EMAIL_WORKER_SECRET: the `superpaper-email` Cloudflare
+ *    Worker (deploy/cloudflare/email-worker.js), which sends with its
+ *    Email Sending binding and fixes the sender address itself.
+ * 2. CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_EMAIL_API_TOKEN: the Email Sending REST API.
+ * 3. RESEND_API_KEY: Resend.
+ *
+ * In local development with none of them, the code is printed to the log.
  */
 export async function sendSignInCodeEmail(email: string, code: string) {
   const env = getServerEnv();
@@ -13,12 +18,25 @@ export async function sendSignInCodeEmail(email: string, code: string) {
     subject: `Your Superpaper code: ${code}`,
     text: `Your Superpaper sign-in code is ${code}.\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email.`,
   };
+  if (env.EMAIL_WORKER_URL && env.EMAIL_WORKER_SECRET) {
+    await check(
+      await fetch(env.EMAIL_WORKER_URL, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${env.EMAIL_WORKER_SECRET}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ to: email, ...message }),
+      }),
+    );
+    return;
+  }
   const cloudflare =
     env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_EMAIL_API_TOKEN;
   if (!cloudflare && !env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {
       throw new Error(
-        "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN (or RESEND_API_KEY) to send sign-in codes.",
+        "Configure an email provider (EMAIL_WORKER_URL, Cloudflare, or Resend) to send sign-in codes.",
       );
     }
     console.info(`[superpaper] sign-in code for ${email}: ${code}`);
@@ -51,13 +69,16 @@ export async function sendSignInCodeEmail(email: string, code: string) {
         },
         body: JSON.stringify({ from: env.EMAIL_FROM, to: [email], ...message }),
       });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error(
-      `[superpaper] sign-in email failed (${response.status}): ${detail.slice(0, 500)}`,
-    );
-    throw new Error("Could not send the sign-in email. Try again shortly.");
-  }
+  await check(response);
+}
+
+async function check(response: Response) {
+  if (response.ok) return;
+  const detail = await response.text().catch(() => "");
+  console.error(
+    `[superpaper] sign-in email failed (${response.status}): ${detail.slice(0, 500)}`,
+  );
+  throw new Error("Could not send the sign-in email. Try again shortly.");
 }
 
 /** "Name <a@b.c>" → { name, address }; a bare address stays a string. */
