@@ -5,11 +5,11 @@ Sends sign-in codes through Cloudflare Email Sending using the Worker's
 secret.
 
 - Deployed as `superpaper-email` on the `jp-814.workers.dev` subdomain.
-- Sender: `Superpaper <login@mail.interfacedb.com>` (an already-onboarded
-  sending domain). Email Sending requires the domain's DNS to be on Cloudflare;
-  `superpaper.app`'s DNS is on Vercel, so it can't send from there until the
-  domain moves to Cloudflare DNS and is onboarded under Email Service → Email
-  Sending. Then change `FROM_ADDRESS` and `allowed_sender_addresses`.
+- Sender: `Superpaper <login@superpaper.app>`. The `superpaper.app` zone is
+  on Cloudflare DNS and onboarded under Email Service → Email Sending
+  (records on `cf-bounce.superpaper.app` and `_dmarc.superpaper.app`). The
+  website records point straight at Vercel and must stay DNS-only (not
+  proxied).
 - App settings: `EMAIL_WORKER_URL=https://superpaper-email.jp-814.workers.dev`
   and `EMAIL_WORKER_SECRET` (= the Worker's `SEND_SECRET`).
 
