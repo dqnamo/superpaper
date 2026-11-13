@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
-import { superlayer } from "@/lib/superlayer/client";
+import { auth } from "@/lib/auth/client";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -31,7 +31,7 @@ export function SettingsPage({
   user,
   onAccountDeleted,
 }: {
-  user: { email?: string | null; refresh_token: string };
+  user: { email?: string | null; token: string };
   onAccountDeleted: () => Promise<void> | void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -47,10 +47,7 @@ export function SettingsPage({
 
   useEffect(() => {
     let active = true;
-    apiRequest<{ apiKeys: ApiKeySummary[] }>(
-      user.refresh_token,
-      "/api/api-keys",
-    )
+    apiRequest<{ apiKeys: ApiKeySummary[] }>(user.token, "/api/api-keys")
       .then((result) => {
         if (active) setApiKeys(result.apiKeys);
       })
@@ -66,7 +63,7 @@ export function SettingsPage({
     return () => {
       active = false;
     };
-  }, [user.refresh_token]);
+  }, [user.token]);
 
   async function createKey(event: React.FormEvent) {
     event.preventDefault();
@@ -74,7 +71,7 @@ export function SettingsPage({
     setKeyError("");
     try {
       const result = await apiRequest<CreatedApiKey>(
-        user.refresh_token,
+        user.token,
         "/api/api-keys",
         { method: "POST", body: JSON.stringify({ name: keyName }) },
       );
@@ -97,7 +94,7 @@ export function SettingsPage({
     setKeyError("");
     try {
       await apiRequest<{ revoked: true }>(
-        user.refresh_token,
+        user.token,
         `/api/api-keys/${encodeURIComponent(apiKey.id)}`,
         { method: "DELETE" },
       );
@@ -121,8 +118,7 @@ export function SettingsPage({
         MCP & account
       </h1>
       <p className="mt-1 text-sm text-grayscale-10">
-        Connect an OAuth-capable coding agent without sharing your Superlayer
-        credentials.
+        Connect an OAuth-capable coding agent without sharing your sign-in.
       </p>
       <section className="mt-8 rounded-xl border border-grayscale-4 bg-grayscale-2 p-5">
         <div className="flex items-center justify-between gap-4">
@@ -277,7 +273,7 @@ export function SettingsPage({
         <Button
           className="mt-5"
           variant="secondary"
-          onClick={() => superlayer.auth.signOut()}
+          onClick={() => auth.signOut()}
         >
           <SignOutIcon size={15} />
           Sign out
@@ -293,7 +289,7 @@ export function SettingsPage({
             </div>
             <DeleteAccountDialog
               email={user.email}
-              refreshToken={user.refresh_token}
+              refreshToken={user.token}
               onDeleted={onAccountDeleted}
             />
           </div>

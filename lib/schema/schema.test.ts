@@ -1,38 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { schemaSpecToSuperlayer, superlayerSchemaToSpec } from "./compiler";
 import { schemaFingerprint } from "./fingerprint";
 import { assertPlanCurrent } from "./plan";
-import { normalizeSchemaSpec, parseSchemaSpec } from "./spec";
+import { parseSchemaSpec } from "./spec";
 import { STARTER_SCHEMA } from "./starter";
 
-describe("schema conversion", () => {
-  it("round-trips the starter schema through the Superlayer representation", () => {
-    expect(
-      superlayerSchemaToSpec(schemaSpecToSuperlayer(STARTER_SCHEMA)),
-    ).toEqual(normalizeSchemaSpec(STARTER_SCHEMA));
-  });
-
-  it("removes Superlayer system entities and links from the editable schema", () => {
-    const runtime = schemaSpecToSuperlayer(STARTER_SCHEMA) as any;
-    const withSystem = {
-      ...runtime,
-      entities: {
-        ...runtime.entities,
-        $users: { attrs: { email: { valueType: "string" } } },
-      },
-      links: {
-        ...runtime.links,
-        $usersFiles: {
-          forward: { on: "$users", label: "$files", has: "many" },
-          reverse: { on: "$files", label: "$users", has: "many" },
-        },
-      },
-    };
-    expect(superlayerSchemaToSpec(withSystem)).toEqual(
-      normalizeSchemaSpec(STARTER_SCHEMA),
-    );
-  });
-
+describe("schema validation", () => {
   it("rejects duplicate fields and links to unknown entities", () => {
     const invalid = structuredClone(STARTER_SCHEMA);
     invalid.entities[0].fields.push({ ...invalid.entities[0].fields[0] });

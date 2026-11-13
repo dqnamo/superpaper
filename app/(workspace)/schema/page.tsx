@@ -8,7 +8,7 @@ export default function SchemaRoute() {
   return (
     <SchemaPage
       schema={schema}
-      refreshToken={user.refresh_token}
+      refreshToken={user.token}
       onSchemaChange={setSchema}
     />
   );

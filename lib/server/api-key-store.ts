@@ -1,22 +1,23 @@
 import "server-only";
-import { id } from "@superlayer/admin";
+import { randomUUID } from "node:crypto";
 import {
   apiKeyHint,
   formatApiKey,
   isSuperpaperApiKey,
 } from "@/lib/api-keys/core";
 import { hashToken, randomToken } from "@/lib/security/crypto";
-import { controlDb, HttpError } from "./control";
+import { HttpError } from "./control";
+import { sql } from "./db";
 import { getServerEnv } from "./env";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ApiKeyRecord = {
   id: string;
-  userId: string;
   name: string;
-  keyHash: string;
   hint: string;
   createdAt: Date;
-  revokedAt?: Date;
 };
 
 export type ApiKeySummary = {
@@ -55,61 +56,52 @@ function normalizeName(value: unknown): string {
 export async function createApiKey(userId: string, nameInput: unknown) {
   const name = normalizeName(nameInput);
   const key = formatApiKey(randomToken(32));
-  const db = controlDb();
-  const record: ApiKeyRecord = {
-    id: id(),
-    userId,
-    name,
-    keyHash: apiKeyHash(key),
-    hint: apiKeyHint(key),
-    createdAt: new Date(),
-  };
-  await db.transact(
-    db.tx.apiKeys[record.id].update({
-      userId: record.userId,
-      name: record.name,
-      keyHash: record.keyHash,
-      hint: record.hint,
-      createdAt: record.createdAt,
-    }),
-  );
+  const [record] = await sql()<ApiKeyRecord[]>`
+    insert into api_keys (id, user_id, name, key_hash, hint)
+    values (
+      ${randomUUID()},
+      ${userId},
+      ${name},
+      ${apiKeyHash(key)},
+      ${apiKeyHint(key)}
+    )
+    returning id, name, hint, created_at as "createdAt"
+  `;
   return { key, apiKey: summary(record) };
 }
 
 export async function listApiKeys(userId: string): Promise<ApiKeySummary[]> {
-  const result = await controlDb().query({
-    apiKeys: { $: { where: { userId } } },
-  });
-  return (result.apiKeys as ApiKeyRecord[])
-    .filter((record) => !record.revokedAt)
-    .sort(
-      (left, right) =>
-        new Date(right.createdAt).getTime() -
-        new Date(left.createdAt).getTime(),
-    )
-    .map(summary);
+  const records = await sql()<ApiKeyRecord[]>`
+    select id, name, hint, created_at as "createdAt"
+    from api_keys
+    where user_id = ${userId} and revoked_at is null
+    order by created_at desc
+  `;
+  return records.map(summary);
 }
 
 export async function revokeApiKey(userId: string, apiKeyId: string) {
-  const db = controlDb();
-  const result = await db.query({
-    apiKeys: { $: { where: { userId } } },
-  });
-  const record = (result.apiKeys as ApiKeyRecord[]).find(
-    (candidate) => candidate.id === apiKeyId && !candidate.revokedAt,
-  );
-  if (!record) throw new HttpError(404, "API key not found.");
-  await db.transact(db.tx.apiKeys[record.id].update({ revokedAt: new Date() }));
+  // Ids come from the URL; anything that is not a uuid cannot match a key.
+  if (!UUID_PATTERN.test(apiKeyId))
+    throw new HttpError(404, "API key not found.");
+  const revoked = await sql()`
+    update api_keys set revoked_at = now()
+    where id = ${apiKeyId} and user_id = ${userId} and revoked_at is null
+    returning id
+  `;
+  if (!revoked.length) throw new HttpError(404, "API key not found.");
 }
 
 export async function verifyApiKey(
   key: string,
 ): Promise<{ id: string; userId: string } | undefined> {
   if (!isSuperpaperApiKey(key)) return;
-  const result = await controlDb().query({
-    apiKeys: { $: { where: { keyHash: apiKeyHash(key) }, limit: 1 } },
-  });
-  const record = result.apiKeys[0] as ApiKeyRecord | undefined;
-  if (!record || record.revokedAt) return;
+  const [record] = await sql()<{ id: string; userId: string }[]>`
+    select id, user_id as "userId"
+    from api_keys
+    where key_hash = ${apiKeyHash(key)} and revoked_at is null
+    limit 1
+  `;
+  if (!record) return;
   return { id: record.id, userId: record.userId };
 }

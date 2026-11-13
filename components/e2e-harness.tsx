@@ -1,14 +1,11 @@
 "use client";
 
-import { id } from "@superlayer/react";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import type { DataClient } from "@/lib/data/client";
+import { newId as id } from "@/lib/data/ids";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
-import {
-  createDataClient,
-  type DataClient,
-} from "@/lib/superlayer/data-client";
-import { VIEWS_ENTITY } from "@/lib/views/spec";
+import { parseViewRecord, sortViews, VIEWS_ENTITY } from "@/lib/views/spec";
 import { AppShell } from "./app-shell";
 import { type AuthActions, AuthScreen } from "./auth-screen";
 import { EntityPage } from "./entity-page";
@@ -161,7 +158,6 @@ function fakeDataClient(
   queryError: boolean,
 ): DataClient {
   return {
-    auth: { signOut: async () => {} },
     tx: transactionBuilder(),
     transact: async (input: FakeTransaction | FakeTransaction[]) => {
       for (const transaction of Array.isArray(input) ? input : [input]) {
@@ -182,6 +178,27 @@ function fakeDataClient(
       }
       refresh();
       return {};
+    },
+    useViews() {
+      const views = sortViews(
+        (records.current[VIEWS_ENTITY] ?? []).map((row) =>
+          parseViewRecord(row),
+        ),
+      );
+      return { views, isLoading: false };
+    },
+    saveView: async (view: FakeRecord) => {
+      const rows = (records.current[VIEWS_ENTITY] ?? []).filter(
+        (row) => row.id !== view.id,
+      );
+      records.current[VIEWS_ENTITY] = [...rows, { ...view }];
+      refresh();
+    },
+    deleteView: async (viewId: string) => {
+      records.current[VIEWS_ENTITY] = (
+        records.current[VIEWS_ENTITY] ?? []
+      ).filter((row) => row.id !== viewId);
+      refresh();
     },
     useQuery: (query: Record<string, any> | null) => {
       const data = Object.fromEntries(
@@ -227,126 +244,23 @@ function fakeDataClient(
       return {
         data,
         isLoading: false,
-        error: queryError ? new Error("Data app unavailable.") : undefined,
+        error: queryError ? new Error("Workspace unavailable.") : undefined,
       };
     },
   } as unknown as DataClient;
-}
-
-function SuperlayerClientProbe({
-  appId,
-  refreshToken,
-  probeTitle,
-}: {
-  appId: string;
-  refreshToken: string;
-  probeTitle: string;
-}) {
-  const client = useMemo(() => createDataClient(appId), [appId]);
-  const [noteId] = useState(id);
-  const [signedIn, setSignedIn] = useState(false);
-  const [status, setStatus] = useState("Connecting to Superlayer…");
-  const writeStarted = useRef(false);
-  const query = client.useQuery(
-    signedIn
-      ? {
-          notes: {
-            $: { limit: 50, offset: 0 },
-            tags: {},
-            tasks: {},
-          },
-        }
-      : null,
-  );
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        await client.auth.signInWithToken(refreshToken);
-        if (active) {
-          setSignedIn(true);
-          setStatus("Loading the initial live query…");
-        }
-      } catch (error) {
-        if (active)
-          setStatus(
-            error instanceof Error
-              ? error.message
-              : "Superlayer client failed.",
-          );
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [client, refreshToken]);
-
-  useEffect(() => {
-    if (query.error) setStatus(query.error.message);
-    const notes = query.data?.notes as
-      | Array<{ id: string; title?: string }>
-      | undefined;
-    if (notes?.some((note) => note.id === noteId)) {
-      setStatus("Superlayer client CRUD passed");
-      return;
-    }
-    if (signedIn && !query.isLoading && !query.error && !writeStarted.current) {
-      writeStarted.current = true;
-      setStatus("Initial query passed; syncing a transaction…");
-      client
-        .transact(
-          client.tx.notes[noteId].update({
-            title: probeTitle,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          }),
-        )
-        .catch((error) =>
-          setStatus(
-            error instanceof Error
-              ? error.message
-              : "Superlayer client failed.",
-          ),
-        );
-    }
-  }, [
-    client,
-    noteId,
-    probeTitle,
-    query.data,
-    query.error,
-    query.isLoading,
-    signedIn,
-  ]);
-
-  return <main className="p-8">{status}</main>;
 }
 
 export function E2EHarness({
   view,
   entity,
   queryError = false,
-  appId,
-  refreshToken,
-  probeTitle = "Browser local-first probe",
   seedRelations = false,
   viewSlug = "open-tasks",
   redirect = "web",
 }: {
-  view:
-    | "auth"
-    | "schema"
-    | "entity"
-    | "settings"
-    | "client"
-    | "view"
-    | "consent";
+  view: "auth" | "schema" | "entity" | "settings" | "view" | "consent";
   entity?: string;
   queryError?: boolean;
-  appId?: string;
-  refreshToken?: string;
-  probeTitle?: string;
   seedRelations?: boolean;
   viewSlug?: string;
   redirect?: string;
@@ -367,19 +281,6 @@ export function E2EHarness({
     [queryError],
   );
 
-  if (view === "client") {
-    if (!appId || !refreshToken)
-      return (
-        <main className="p-8">Missing Superlayer client credentials.</main>
-      );
-    return (
-      <SuperlayerClientProbe
-        appId={appId}
-        refreshToken={refreshToken}
-        probeTitle={probeTitle}
-      />
-    );
-  }
   if (view === "auth") return <AuthScreen auth={mockAuth} />;
   if (view === "consent")
     return (
@@ -394,7 +295,7 @@ export function E2EHarness({
     user: {
       id: "e2e-user",
       email: "test@superpaper.dev",
-      refresh_token: "e2e-refresh-token",
+      token: "e2e-session-token",
     },
     schema,
     dataClient,
@@ -410,7 +311,7 @@ export function E2EHarness({
         {view === "schema" && (
           <SchemaPage
             schema={schema}
-            refreshToken={session.user.refresh_token}
+            refreshToken={session.user.token}
             onSchemaChange={setSchema}
           />
         )}

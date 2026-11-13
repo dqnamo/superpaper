@@ -1,12 +1,17 @@
-import { randomBytes } from "node:crypto";
-import { id } from "@superlayer/admin";
-import { PlatformApi } from "@superlayer/platform";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { pkceChallenge } from "../../lib/oauth/core";
 import { STARTER_SCHEMA } from "../../lib/schema/starter";
 import { deleteAccount } from "../../lib/server/account";
 import { createApiKey, verifyApiKey } from "../../lib/server/api-key-store";
-import { controlDb } from "../../lib/server/control";
+import {
+  createSession,
+  sendSignInCode,
+  verifySessionToken,
+  verifySignInCode,
+} from "../../lib/server/auth";
+import { transactData } from "../../lib/server/data-service";
+import { sql } from "../../lib/server/db";
 import {
   exchangeAuthorizationCode,
   finishAuthorization,
@@ -15,129 +20,207 @@ import {
   verifyMcpAccessToken,
 } from "../../lib/server/oauth-store";
 import { createSchemaPlan } from "../../lib/server/schema-service";
-import {
-  AccountDeletingError,
-  beginTenantDeletion,
-  ensureTenant,
-} from "../../lib/server/tenant";
-import controlPerms from "../../superlayer.perms";
-import controlSchema from "../../superlayer.schema";
+import { createView } from "../../lib/server/view-service";
+import { createTestDatabase, testDatabaseUrl, useTestEnv } from "./database";
 
-const platformToken = process.env.SUPERLAYER_PLATFORM_TOKEN;
-const redirectUri = "https://example.com/superpaper-deletion-test";
+const emailed = vi.hoisted(() => new Map<string, string>());
 
-// Runs against a disposable control app as well as disposable data apps, so
-// deleting accounts here never touches the production control app.
-describe.skipIf(!platformToken)("account deletion", () => {
-  const platform = new PlatformApi({ auth: { token: platformToken ?? "" } });
-  const apps: string[] = [];
+vi.mock("../../lib/server/email", () => ({
+  sendSignInCodeEmail: async (email: string, code: string) => {
+    emailed.set(email, code);
+  },
+}));
+
+const NOW = "2026-08-10T12:00:00.000Z";
+const redirectUri = "https://client.example/callback";
+const verifier = "v".repeat(64);
+
+describe.skipIf(!testDatabaseUrl)("account deletion", () => {
+  let drop: () => Promise<void>;
 
   beforeAll(async () => {
-    const { app } = await platform.createApp({
-      title: "superpaper-integration-control",
-      schema: controlSchema,
-      perms: controlPerms,
-    });
-    apps.push(app.id);
-    process.env.NEXT_PUBLIC_SUPERLAYER_APP_ID = app.id;
-    process.env.SUPERLAYER_APP_ADMIN_TOKEN = app.adminToken;
-    process.env.DATA_APP_ENCRYPTION_KEY = randomBytes(32).toString("base64");
-    process.env.OAUTH_TOKEN_PEPPER = randomBytes(32).toString("base64");
-    process.env.APP_ORIGIN = "http://localhost:3000";
+    const database = await createTestDatabase();
+    drop = database.drop;
+    useTestEnv(database.url);
   });
 
   afterAll(async () => {
-    // Data apps the tests already deleted report as missing; that is fine.
-    await Promise.allSettled(apps.map((appId) => platform.deleteApp(appId)));
+    await drop?.();
   });
 
-  async function signUp() {
-    const email = `delete-${id()}@superpaper.test`;
-    const user = await controlDb().auth.verifyToken(
-      await controlDb().auth.createToken({ email }),
-    );
-    const tenant = await ensureTenant(user.id, email);
-    apps.push(tenant.appId);
-    return { user, tenant };
-  }
+  /** A signed-in person with data in every table that can hold theirs. */
+  async function populatedAccount() {
+    const email = `${randomUUID()}@superpaper.test`;
+    await sendSignInCode(email);
+    const { user } = await verifySignInCode(email, emailed.get(email));
+    const session = await createSession(user.id);
+    const { key } = await createApiKey(user.id, "Deletion test");
 
-  it("removes the data app, every owned record, and the sign-in", async () => {
-    const { user, tenant } = await signUp();
-    const { key } = await createApiKey(user.id, "Integration");
+    await transactData(user.id, {
+      operations: [
+        {
+          action: "create",
+          entity: "notes",
+          ref: "note",
+          data: { title: "Private", createdAt: NOW, updatedAt: NOW },
+        },
+        {
+          action: "create",
+          entity: "tags",
+          ref: "tag",
+          data: { name: "secret", createdAt: NOW },
+        },
+        {
+          action: "link",
+          entity: "notes",
+          id: "@note",
+          label: "tags",
+          targetIds: "@tag",
+        },
+      ],
+    });
+    await createView(user.id, { name: "All notes", query: { notes: {} } });
     await createSchemaPlan(user.id, STARTER_SCHEMA);
+
     const client = await registerOAuthClient({
       client_name: "Deletion test",
       redirect_uris: [redirectUri],
       token_endpoint_auth_method: "none",
     });
-    const verifier = "v".repeat(64);
-    const redirect = await finishAuthorization(user.id, {
-      clientId: client.client_id,
-      redirectUri,
-      responseType: "code",
-      codeChallenge: pkceChallenge(verifier),
-      codeChallengeMethod: "S256",
-      scope: "data:read",
-      approved: true,
-    });
+    const authorize = async () =>
+      new URL(
+        await finishAuthorization(user.id, {
+          clientId: client.client_id,
+          redirectUri,
+          responseType: "code",
+          codeChallenge: pkceChallenge(verifier),
+          codeChallengeMethod: "S256",
+          scope: "data:read",
+          approved: true,
+        }),
+      ).searchParams.get("code") as string;
     const tokens = await exchangeAuthorizationCode({
-      code: new URL(redirect).searchParams.get("code") ?? "",
+      code: await authorize(),
       clientId: client.client_id,
       redirectUri,
       codeVerifier: verifier,
     });
-    const rotated = await rotateRefreshToken({
-      refreshToken: tokens.refresh_token,
+    // Leave an unexchanged authorization code behind too.
+    await authorize();
+
+    return {
+      userId: user.id,
+      email,
+      session,
+      key,
       clientId: client.client_id,
-    });
+      tokens,
+    };
+  }
 
-    await deleteAccount(user.id);
+  /** Every table with a user_id column. */
+  async function ownedTables() {
+    const rows = await sql()<{ table_name: string }[]>`
+      select table_name from information_schema.columns
+      where table_schema = 'public' and column_name = 'user_id'
+      order by table_name`;
+    return rows.map((row) => row.table_name);
+  }
 
-    expect(await controlDb().auth.getUser({ id: user.id })).toBeNull();
-    expect(await verifyApiKey(key)).toBeUndefined();
-    await expect(
-      verifyMcpAccessToken(rotated.access_token),
-    ).rejects.toBeDefined();
-    // This control app only ever held this account, so nothing may remain
-    // apart from the OAuth client registration, which no account owns.
-    const remaining = await controlDb().query({
-      dataApps: {},
-      dataAppClaims: {},
-      schemaPlans: {},
-      apiKeys: {},
-      oauthGrants: {},
-      oauthCodes: {},
-      oauthCodeUses: {},
-      oauthAccessTokens: {},
-      oauthRefreshTokens: {},
-      oauthRefreshUses: {},
-    });
-    for (const [entity, rows] of Object.entries(remaining)) {
-      expect(rows, entity).toHaveLength(0);
+  async function ownedRowCounts(userId: string, email: string) {
+    const counts: Record<string, number> = {};
+    for (const table of await ownedTables()) {
+      const [{ count }] = await sql()<{ count: number }[]>`
+        select count(*)::int as count from ${sql()(table)}
+        where user_id = ${userId}`;
+      counts[table] = count;
     }
-    await expect(platform.deleteApp(tenant.appId)).rejects.toMatchObject({
-      body: { type: "record-not-found" },
-    });
+    const [{ users }] = await sql()<{ users: number }[]>`
+      select count(*)::int as users from users where id = ${userId}`;
+    const [{ codes }] = await sql()<{ codes: number }[]>`
+      select count(*)::int as codes from auth_codes where email = ${email}`;
+    return { ...counts, users, auth_codes: codes };
+  }
 
-    // Running it again is harmless.
-    await expect(deleteAccount(user.id)).resolves.toBeUndefined();
+  it("removes every row the person owns and nothing of anyone else's", async () => {
+    const doomed = await populatedAccount();
+    const survivor = await populatedAccount();
+
+    expect(await ownedTables()).toEqual([
+      "api_keys",
+      "oauth_access_tokens",
+      "oauth_codes",
+      "oauth_grants",
+      "oauth_refresh_tokens",
+      "record_links",
+      "records",
+      "schema_plans",
+      "sessions",
+      "user_schemas",
+      "views",
+    ]);
+    const before = await ownedRowCounts(doomed.userId, doomed.email);
+    // Sanity check: the fixture really did write to every table.
+    for (const [table, count] of Object.entries(before)) {
+      expect(count, table).toBeGreaterThan(0);
+    }
+    const survivorBefore = await ownedRowCounts(
+      survivor.userId,
+      survivor.email,
+    );
+
+    await deleteAccount(doomed.userId);
+
+    const after = await ownedRowCounts(doomed.userId, doomed.email);
+    expect(after).toEqual(
+      Object.fromEntries(Object.keys(before).map((table) => [table, 0])),
+    );
+    await expect(
+      ownedRowCounts(survivor.userId, survivor.email),
+    ).resolves.toEqual(survivorBefore);
+
+    // None of the deleted person's credentials work any more.
+    await expect(verifySessionToken(doomed.session)).resolves.toBeUndefined();
+    await expect(verifyApiKey(doomed.key)).resolves.toBeUndefined();
+    await expect(
+      verifyMcpAccessToken(doomed.tokens.access_token),
+    ).rejects.toMatchObject({ code: "invalid_token" });
+    await expect(
+      rotateRefreshToken({
+        refreshToken: doomed.tokens.refresh_token,
+        clientId: doomed.clientId,
+      }),
+    ).rejects.toMatchObject({ message: "invalid_grant" });
+
+    // The survivor's still do.
+    await expect(verifySessionToken(survivor.session)).resolves.toMatchObject({
+      id: survivor.userId,
+    });
+    await expect(verifyApiKey(survivor.key)).resolves.toMatchObject({
+      userId: survivor.userId,
+    });
+    await expect(
+      verifyMcpAccessToken(survivor.tokens.access_token),
+    ).resolves.toMatchObject({ extra: { userId: survivor.userId } });
   });
 
-  it("finishes an interrupted deletion instead of re-provisioning", async () => {
-    const { user, tenant } = await signUp();
-    // Simulate a crash right after the data app was deleted.
-    await beginTenantDeletion(user.id);
-    await platform.deleteApp(tenant.appId);
+  it("lets the same email sign up again as a new, empty account", async () => {
+    const doomed = await populatedAccount();
+    await deleteAccount(doomed.userId);
 
-    await expect(ensureTenant(user.id)).rejects.toBeInstanceOf(
-      AccountDeletingError,
+    await sendSignInCode(doomed.email);
+    const { user, created } = await verifySignInCode(
+      doomed.email,
+      emailed.get(doomed.email),
     );
-    await deleteAccount(user.id);
+    expect(created).toBe(true);
+    expect(user.id).not.toBe(doomed.userId);
+    const records =
+      await sql()`select 1 from records where user_id = ${user.id}`;
+    expect(records).toHaveLength(0);
+  });
 
-    expect(await controlDb().auth.getUser({ id: user.id })).toBeNull();
-    const { dataApps } = await controlDb().query({
-      dataApps: { $: { where: { userId: user.id } } },
-    });
-    expect(dataApps).toHaveLength(0);
+  it("is a no-op for an unknown account", async () => {
+    await expect(deleteAccount(randomUUID())).resolves.toBeUndefined();
   });
 });

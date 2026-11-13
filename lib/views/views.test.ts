@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  schemaSpecToSuperlayer,
-  superlayerSchemaToSpec,
-  viewsOnlySchema,
-} from "@/lib/schema/compiler";
-import { normalizeSchemaSpec, VIEWS_ENTITY } from "@/lib/schema/spec";
+import { VIEWS_ENTITY } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
 import { resolveViewQuery } from "./query-template";
 import {
@@ -29,37 +24,6 @@ function view(overrides: Partial<ViewSpec> = {}): ViewSpec {
     ...overrides,
   };
 }
-
-describe("views in the compiled schema", () => {
-  it("declares the views entity on every compile so an overwrite push keeps it", () => {
-    const compiled = schemaSpecToSuperlayer(STARTER_SCHEMA) as unknown as {
-      entities: Record<string, { attrs: Record<string, unknown> }>;
-    };
-    expect(Object.keys(compiled.entities)).toContain(VIEWS_ENTITY);
-    expect(compiled.entities[VIEWS_ENTITY].attrs).toHaveProperty("query");
-  });
-
-  it("hides the views entity from the editable schema", () => {
-    const roundTripped = superlayerSchemaToSpec(
-      schemaSpecToSuperlayer(STARTER_SCHEMA),
-    );
-    expect(roundTripped.entities.map((entity) => entity.name)).not.toContain(
-      VIEWS_ENTITY,
-    );
-    expect(roundTripped).toEqual(normalizeSchemaSpec(STARTER_SCHEMA));
-  });
-
-  it("can push the views entity on its own for a backfill", () => {
-    const compiled = viewsOnlySchema() as unknown as {
-      entities: Record<
-        string,
-        { attrs: Record<string, { required: boolean }> }
-      >;
-    };
-    expect(Object.keys(compiled.entities)).toEqual([VIEWS_ENTITY]);
-    expect(compiled.entities[VIEWS_ENTITY].attrs.entity.required).toBe(false);
-  });
-});
 
 describe("view slugs", () => {
   it("derives and de-duplicates slugs", () => {

@@ -6,7 +6,6 @@ const views = new Set([
   "schema",
   "entity",
   "settings",
-  "client",
   "view",
   "consent",
 ]);
@@ -18,9 +17,6 @@ export default async function E2EPage({
     view?: string;
     entity?: string;
     error?: string;
-    appId?: string;
-    refreshToken?: string;
-    probeTitle?: string;
     relations?: string;
     slug?: string;
     redirect?: string;
@@ -32,20 +28,10 @@ export default async function E2EPage({
   return (
     <E2EHarness
       view={
-        view as
-          | "auth"
-          | "schema"
-          | "entity"
-          | "settings"
-          | "client"
-          | "view"
-          | "consent"
+        view as "auth" | "schema" | "entity" | "settings" | "view" | "consent"
       }
       entity={params.entity ?? "notes"}
       queryError={params.error === "1"}
-      appId={params.appId}
-      refreshToken={params.refreshToken}
-      probeTitle={params.probeTitle}
       seedRelations={params.relations === "1"}
       viewSlug={params.slug}
       redirect={params.redirect}

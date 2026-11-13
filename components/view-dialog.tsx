@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { DataClient } from "@/lib/data/client";
 import type { SchemaSpec } from "@/lib/schema/spec";
-import type { DataClient } from "@/lib/superlayer/data-client";
 import { createView, updateView } from "@/lib/views/client";
 import type {
   QueryTemplate,
@@ -112,7 +112,7 @@ export function ViewDialog({
               <Dialog.Title>{view ? "Edit view" : "New view"}</Dialog.Title>
               <Dialog.Description className="mt-1">
                 Save one SuperQL query. Parameter references are resolved
-                immediately before the page queries Superlayer.
+                immediately before the page runs the query.
               </Dialog.Description>
             </div>
             <div className="space-y-4 overflow-y-auto p-5">

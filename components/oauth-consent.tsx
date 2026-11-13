@@ -11,8 +11,8 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import { apiRequest } from "@/lib/api-client";
+import { auth } from "@/lib/auth/client";
 import type { OAuthScope, RedirectTarget } from "@/lib/oauth/core";
-import { superlayer } from "@/lib/superlayer/client";
 import { AuthScreen } from "./auth-screen";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/status";
@@ -38,7 +38,7 @@ export type ConsentRequest = {
 const SCOPE_DESCRIPTIONS: Record<OAuthScope, string> = {
   "schema:read": "See how your database is structured.",
   "schema:write": "Change your database structure.",
-  "data:read": "Read the records in your private data app.",
+  "data:read": "Read the records in your workspace.",
   "data:write": "Create, change, and delete your records.",
 };
 
@@ -58,25 +58,25 @@ export function OAuthConsent({
   params: AuthorizationParams;
   request: ConsentRequest;
 }) {
-  const auth = superlayer.useAuth();
+  const session = auth.useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (auth.isLoading)
+  if (session.isLoading)
     return (
       <main className="grid min-h-screen place-items-center">
         <Spinner />
       </main>
     );
-  if (!auth.user) return <AuthScreen />;
+  if (!session.user) return <AuthScreen />;
 
   async function decide(approved: boolean) {
-    if (!auth.user) return;
+    if (!session.user) return;
     setBusy(true);
     setError("");
     try {
       const result = await apiRequest<{ redirect: string }>(
-        auth.user.refresh_token,
+        session.user.token,
         "/api/oauth/authorize",
         { method: "POST", body: JSON.stringify({ ...params, approved }) },
       );
@@ -91,7 +91,7 @@ export function OAuthConsent({
 
   return (
     <ConsentCard
-      email={auth.user.email}
+      email={session.user.email}
       request={request}
       busy={busy}
       error={error}
@@ -165,8 +165,8 @@ export function ConsentCard({
           <div className="mt-4 flex gap-3 rounded-lg bg-grayscale-3 p-3 text-xs leading-5 text-grayscale-10">
             <LockKeyIcon className="mt-0.5 shrink-0" size={15} />
             <span>
-              Your Superlayer password and admin token are never shared. You can
-              revoke this connection at any time.
+              Your sign-in is never shared with the app. You can revoke this
+              connection at any time.
             </span>
           </div>
           {error && <p className="mt-4 text-sm text-red-10">{error}</p>}

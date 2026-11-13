@@ -41,9 +41,9 @@ export class FilterValidationError extends Error {}
 /**
  * Translate validated filters into SuperQL `where` clauses.
  *
- * Superlayer can only apply comparison operators to indexed attributes, so
- * anything beyond an equality check against an unindexed field is rejected
- * here rather than silently returning the wrong rows.
+ * Comparison operators are only offered on indexed fields (part of the
+ * public SuperQL contract), so anything beyond an equality check against an
+ * unindexed field is rejected here.
  */
 export function filterClauses(
   entity: EntitySpec,
