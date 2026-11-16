@@ -1,10 +1,10 @@
-import { errorResponse, requireUser } from "@/lib/server/control";
+import { errorResponse, requireDataUser } from "@/lib/server/control";
 import { linkRecords } from "@/lib/server/record-service";
 import { getLiveSchema } from "@/lib/server/schema-service";
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     const body = await request.json();
     const schema = await getLiveSchema(user.id);
     return Response.json(
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     const body = await request.json();
     const schema = await getLiveSchema(user.id);
     return Response.json(

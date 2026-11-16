@@ -1,4 +1,4 @@
-import { errorResponse, requireUser } from "@/lib/server/control";
+import { errorResponse, requireDataUser } from "@/lib/server/control";
 import {
   createRecord,
   deleteRecord,
@@ -10,7 +10,7 @@ type EntityRouteContext = { params: Promise<{ entity: string }> };
 
 export async function GET(request: Request, context: EntityRouteContext) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     const { entity } = await context.params;
     const url = new URL(request.url);
     const sortField = url.searchParams.get("sort");
@@ -32,7 +32,7 @@ export async function GET(request: Request, context: EntityRouteContext) {
 
 export async function POST(request: Request, context: EntityRouteContext) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     const { entity } = await context.params;
     const body = await request.json();
     return Response.json(await createRecord(user.id, entity, body.data), {
@@ -45,7 +45,7 @@ export async function POST(request: Request, context: EntityRouteContext) {
 
 export async function PATCH(request: Request, context: EntityRouteContext) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     const { entity } = await context.params;
     const body = await request.json();
     return Response.json(
@@ -58,7 +58,7 @@ export async function PATCH(request: Request, context: EntityRouteContext) {
 
 export async function DELETE(request: Request, context: EntityRouteContext) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     const { entity } = await context.params;
     const body = await request.json();
     if (body.confirm !== true)

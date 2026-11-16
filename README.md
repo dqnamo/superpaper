@@ -12,7 +12,7 @@ Superpaper is a personal knowledge database. Everything lives in Postgres: accou
 - Saved views: named, parameterized SuperQL queries over one entity. Views are synced like records, so a view created over MCP appears in the sidebar live. The browser resolves `$param` values immediately before starting its live query, while MCP runs are resolved and validated on the server.
 - A Chord-derived Base UI component layer, Radix gray/blue themes, system dark mode, mobile navigation, keyboard focus, press feedback, reduced motion, and property-specific transitions.
 - OAuth 2.1 discovery, dynamic public-client registration, authorization code + mandatory PKCE S256, opaque HMAC-hashed tokens, refresh rotation/family revocation, resource binding, and revocation. The consent screen validates the request before rendering and shows where approval sends the code (the redirect host, a local app, or an app scheme), since anyone can register a client under any name. Pages refuse to be framed.
-- Permanent, user-managed `pp_` API keys for headless MCP clients and future API/SDK access. Keys grant full Superpaper access, are stored only as domain-separated HMAC hashes, and remain active until revoked.
+- Permanent, user-managed `pp_` API keys for headless MCP clients and the REST schema and record API. Keys grant full data access, are stored only as domain-separated HMAC hashes, and remain active until revoked.
 - Stateless Streamable HTTP MCP at `/mcp` using `@modelcontextprotocol/server` v2 with `schema_get`, `schema_plan`, `schema_apply`, generic SuperQL `query` and `transact`, plus `views_list`, `views_run`, `views_create`, `views_update`, and `views_delete`.
 
 ## Local setup
@@ -84,6 +84,25 @@ codex mcp add superpaper \
   --url https://superpaper.app/mcp \
   --bearer-token-env-var SUPERPAPER_API_KEY
 ```
+
+### REST API with an API key
+
+The same `pp_` key works on the schema and record routes, for servers that
+would rather not speak MCP:
+
+```bash
+curl --fail-with-body --silent --show-error \
+  --request POST \
+  --header "authorization: Bearer $SUPERPAPER_API_KEY" \
+  --header 'content-type: application/json' \
+  --data '{"data":{"title":"Hello","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"}}' \
+  https://superpaper.app/api/entities/notes
+```
+
+Keys are accepted on `/api/entities/{entity}` (GET, POST, PATCH, DELETE),
+`/api/links`, `/api/schema`, `/api/schema/plan` and `/api/schema/apply`.
+Account deletion, API key management and OAuth consent still require a signed-in
+browser session, so a leaked key cannot delete the account or create more keys.
 
 ### Create an account and API key with curl
 

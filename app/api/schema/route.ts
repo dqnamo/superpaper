@@ -1,9 +1,9 @@
-import { errorResponse, requireUser } from "@/lib/server/control";
+import { errorResponse, requireDataUser } from "@/lib/server/control";
 import { getLiveSchema } from "@/lib/server/schema-service";
 
 export async function GET(request: Request) {
   try {
-    const user = await requireUser(request);
+    const user = await requireDataUser(request);
     return Response.json({ schema: await getLiveSchema(user.id) });
   } catch (error) {
     return errorResponse(error);
