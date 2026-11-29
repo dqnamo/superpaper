@@ -1,10 +1,9 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import postgres from "postgres";
 
 function localEnv(name) {
   if (process.env[name]) return process.env[name];
@@ -34,34 +33,15 @@ const origin = (process.env.APP_ORIGIN ?? "https://superpaper.app").replace(
 );
 const resource = `${origin}/mcp`;
 const redirectUri = "https://example.com/superpaper-oauth-smoke";
-const email = process.env.SMOKE_USER_EMAIL ?? "jp@interface.london";
 /**
- * Signs the smoke user in without a mailbox: creates (or reuses) the account
- * and writes a short-lived session row directly, hashed exactly as
- * lib/server/auth.ts does. Needs DATABASE_URL and OAUTH_TOKEN_PEPPER for the
- * target deployment.
+ * A browser session for the account the smoke test acts as: sign in to the
+ * deployment, then copy localStorage["superpaper.session"].
  */
-async function createSmokeSession() {
-  const sql = postgres(localEnv("DATABASE_URL"), { max: 1, prepare: false });
-  try {
-    const [user] = await sql`
-      insert into users (id, email) values (${randomUUID()}, ${email})
-      on conflict (email) do update set email = excluded.email
-      returning id`;
-    const token = `sps_${randomBytes(32).toString("base64url")}`;
-    const tokenHash = createHmac("sha256", localEnv("OAUTH_TOKEN_PEPPER"))
-      .update(`superpaper-session:${token}`)
-      .digest("base64url");
-    await sql`
-      insert into sessions (id, user_id, token_hash, expires_at)
-      values (${randomUUID()}, ${user.id}, ${tokenHash},
-              ${new Date(Date.now() + 15 * 60_000)})`;
-    return token;
-  } finally {
-    await sql.end();
-  }
-}
-const sessionToken = await createSmokeSession();
+const sessionToken = localEnv("SMOKE_SESSION_TOKEN");
+assert(
+  sessionToken.startsWith("sps_"),
+  "SMOKE_SESSION_TOKEN must be a browser session token (sps_…).",
+);
 
 const invalidRegistration = await fetch(`${origin}/oauth/register`, {
   method: "POST",

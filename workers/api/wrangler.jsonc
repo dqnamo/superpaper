@@ -1,0 +1,39 @@
+// The Superpaper backend: API, MCP, OAuth and browser sync.
+// One SQLite-backed Durable Object per person holds their workspace; D1
+// holds accounts, sessions, API keys and OAuth.
+//
+// Production: api.superpaper.app, serving superpaper.app.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "superpaper-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "superpaper-control",
+      "database_id": "598bf21b-266e-46d4-b2cc-1a5b5a6535fa",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["login@superpaper.app"] }
+  ],
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "superpaper-backups" }],
+  // Nightly backups to R2 (src/backups.ts).
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    "APP_ORIGIN": "https://superpaper.app",
+    "EMAIL_FROM_ADDRESS": "login@superpaper.app",
+    "EMAIL_FROM_NAME": "Superpaper"
+  },
+  "routes": [{ "pattern": "api.superpaper.app", "custom_domain": true }],
+  "observability": { "enabled": true }
+  // Secrets: OAUTH_TOKEN_PEPPER (random; set at deploy), and ADMIN_SECRET
+  // only while migrating or restoring (see deploy/cloudflare/README.md).
+}

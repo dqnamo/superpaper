@@ -1,14 +1,29 @@
 # Superpaper
 
-Superpaper is a personal knowledge database. Everything lives in Postgres: accounts, sign-in, OAuth and API keys in ordinary server-only tables, and each person's schema, records, links and saved views in four workspace tables, always scoped by `user_id`. [Zero](https://zero.rocicorp.dev) syncs a person's workspace into their browser, so reads are instant and work offline, and writes apply locally at once and are confirmed by the server a moment later. Records of every user-defined entity share one `records` table with their fields in a `jsonb` column, so editing the schema changes metadata rather than DDL. The same SuperQL evaluator (`lib/data/engine.ts`) and write logic (`lib/data/transaction.ts`) run in the browser and on the server, so the sidebar, the API and MCP always agree.
+Superpaper is a personal knowledge database, built on Cloudflare.
+
+```
+browser ──HTTPS──▶ Next.js UI (Vercel) ──rewrites /api /mcp /oauth──▶ superpaper-api Worker
+   │                                                                     │      │
+   └──────────────── WebSocket /sync ────────────────────────────────────┘      │
+                                                                                ├─▶ D1: accounts, sessions, API keys, OAuth
+                                                                                └─▶ Workspace Durable Object per person (SQLite)
+```
+
+- **Each person's workspace is a Durable Object** with its own SQLite database: their schema, records, links, saved views and schema plans. It handles one event at a time, so writes need no locks, and there is no `user_id` anywhere inside it. Records of every user-defined entity share one `records` table with their fields as JSON, so editing the schema changes metadata rather than DDL.
+- **D1 holds what is shared**: users, sign-in codes, sessions, API keys and OAuth state, every secret stored only as a peppered HMAC.
+- **The `superpaper-api` Worker** (`workers/api`) serves the JSON API, MCP, OAuth and the sync socket. The Next.js app is only the UI; it forwards those paths to the Worker, so everything still lives at the app's origin.
+- **Sync** (`lib/sync`): the browser keeps a copy of the workspace in IndexedDB and stays in step over a WebSocket to the Durable Object. Every row carries the version at which it last changed, so a returning browser gets only what changed. Writes are named mutations that run at once against the browser's copy and again, authoritatively, in the Durable Object; a rejected one disappears from the browser and a banner says why. Changes made offline are kept and sent when the connection returns.
+
+The same SuperQL evaluator (`lib/data/engine.ts`) and write logic (`lib/data/transaction.ts`, `lib/sync/mutators.ts`) run in the browser and in the Durable Object, so the sidebar, the API and MCP always agree.
 
 ## What is implemented
 
 - Email one-time-code sign-in with bearer sessions (codes and session tokens are stored only as peppered HMACs). The first sign-in creates the workspace with the starter schema.
-- Self-serve account deletion in Settings, confirmed by typing the account's email address. Every row the person owns references their user row with `on delete cascade`, so deletion is one atomic statement.
+- Self-serve account deletion in Settings, confirmed by typing the account's email address. The workspace's Durable Object drops its whole database (closing any open tabs), then deleting the user row in D1 takes every session, key, grant and token with it (`on delete cascade`).
 - A starter Notes, Tags, and Tasks schema with many-to-many tagging and optional task-to-note links.
 - A visual schema builder with validated previews, destructive-change warnings, ten-minute plans, fingerprints, explicit rename support in the API, and stale-plan rejection. Applying a plan moves renamed values, drops deleted fields and entities, and refuses if existing records break a tightened rule (a newly required or unique field, a type change, a relation becoming has-one).
-- Schema-derived entity routes with local-first live queries, optimistic CRUD, filtering, indexed sorting, pagination, typed dialogs, relation pickers, and delete confirmation. The workspace layout holds one Zero client above the router, so it stays connected across navigation while each route stays an ordinary App Router page. If the server rejects a change the browser already showed, it is rolled back and a banner says why.
+- Schema-derived entity routes with local-first live queries, optimistic CRUD, filtering, indexed sorting, pagination, typed dialogs, relation pickers, and delete confirmation. The workspace layout holds one sync client above the router, so it stays connected across navigation while each route stays an ordinary App Router page. If the server rejects a change the browser already showed, it is rolled back and a banner says why.
 - Saved views: named, parameterized SuperQL queries over one entity. Views are synced like records, so a view created over MCP appears in the sidebar live. The browser resolves `$param` values immediately before starting its live query, while MCP runs are resolved and validated on the server.
 - A Chord-derived Base UI component layer, Radix gray/blue themes, system dark mode, mobile navigation, keyboard focus, press feedback, reduced motion, and property-specific transitions.
 - OAuth 2.1 discovery, dynamic public-client registration, authorization code + mandatory PKCE S256, opaque HMAC-hashed tokens, refresh rotation/family revocation, resource binding, and revocation. The consent screen validates the request before rendering and shows where approval sends the code (the redirect host, a local app, or an app scheme), since anyone can register a client under any name. Pages refuse to be framed.
@@ -17,46 +32,42 @@ Superpaper is a personal knowledge database. Everything lives in Postgres: accou
 
 ## Local setup
 
-You need Docker (for Postgres) and Node 24.
+You need Node 24. Everything runs locally under Wrangler; there is no database to install.
 
 ```bash
 pnpm install
-cp .env.example .env.local     # then set OAUTH_TOKEN_PEPPER (openssl rand -base64 32)
-docker run -d --name superpaper-pg -p 5432:5432 \
-  -e POSTGRES_PASSWORD=pass -e POSTGRES_DB=superpaper \
-  postgres:17 -c wal_level=logical -c max_connections=200
-pnpm db:migrate
-pnpm dev:zero                  # zero-cache on :4848 (separate terminal)
+cp .env.example .env.local
+printf 'APP_ORIGIN=http://localhost:3000\nOAUTH_TOKEN_PEPPER=%s\nEMAIL_DEV_LOG=1\n' \
+  "$(openssl rand -base64 32)" > workers/api/.dev.vars
+pnpm --filter superpaper-api exec wrangler d1 migrations apply superpaper-control --local
+pnpm dev:api                   # the Worker on :8787 (separate terminal)
 pnpm dev                       # the app on :3000
 ```
 
-Sign-in codes are sent by a small Cloudflare Worker (`deploy/cloudflare`,
-`EMAIL_WORKER_URL` + `EMAIL_WORKER_SECRET`). Without email settings, codes are
-printed in the `pnpm dev` log.
-Deploying to PlanetScale and Railway is covered in
-[`deploy/railway/README.md`](deploy/railway/README.md), and moving existing
-data off Superlayer in [`scripts/migration/README.md`](scripts/migration/README.md).
+With `EMAIL_DEV_LOG=1`, sign-in codes are printed in the `pnpm dev:api` log
+instead of being emailed. In production they go out through the
+`superpaper-email` Worker (`deploy/cloudflare`).
+Deploying, and moving the data over from Postgres, is covered in
+[`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
 
 ## Commands
 
 ```bash
 pnpm check             # Biome formatting and linting
-pnpm typecheck         # TypeScript
+pnpm typecheck         # TypeScript (app)
+pnpm typecheck:api     # TypeScript (Worker)
 pnpm test              # unit tests
-pnpm test:integration  # Postgres-backed tests (needs TEST_DATABASE_URL)
+pnpm test:api          # the Worker in workerd: API, OAuth, MCP, sync, and the
+                       # browser sync client against a real Durable Object
 pnpm test:e2e          # Playwright desktop and mobile
 pnpm build             # production Next.js build
-pnpm db:migrate        # apply db/migrations
+pnpm deploy:api        # deploy the Worker
 MCP_ACCESS_TOKEN=... pnpm mcp:smoke # official MCP client smoke test
-SMOKE_USER_EMAIL=... pnpm oauth:smoke # OAuth + MCP flow (needs DATABASE_URL)
+SMOKE_SESSION_TOKEN=... pnpm oauth:smoke # OAuth + MCP flow against APP_ORIGIN
 ```
 
-The integration suite creates a fresh, migrated database per test file on any
-Postgres you point it at, and drops it afterwards:
-
-```bash
-TEST_DATABASE_URL=postgres://postgres:pass@localhost:5432/postgres pnpm test:integration
-```
+`scripts/migration`, `db/migrations` and `pnpm test:integration` belong to the
+earlier move from Superlayer to Postgres and only run against Postgres.
 
 ## OAuth and MCP
 
@@ -138,4 +149,4 @@ View tools reuse the `data:read` and `data:write` scopes, so existing clients do
 
 The smoke command expects an OAuth access token with all four Superpaper scopes. It connects through the official MCP v2 client, checks the tool catalog, adds and later removes a temporary field, and exercises generic query plus atomic create, update, and confirmed delete against Notes.
 
-The OAuth smoke command is intended for deployment verification. It signs in a named user by writing a short-lived session straight into the database (so it needs that deployment's `DATABASE_URL` and `OAUTH_TOKEN_PEPPER`), then verifies dynamic registration, PKCE, audience binding, code reuse rejection, scope enforcement, refresh rotation and reuse detection, revocation, and the complete MCP smoke flow against `APP_ORIGIN`.
+The OAuth smoke command is intended for deployment verification. It acts as whoever owns `SMOKE_SESSION_TOKEN` (sign in to the deployment and copy `localStorage["superpaper.session"]`), then verifies dynamic registration, PKCE, audience binding, code reuse rejection, scope enforcement, refresh rotation and reuse detection, revocation, and the complete MCP smoke flow against `APP_ORIGIN`.
