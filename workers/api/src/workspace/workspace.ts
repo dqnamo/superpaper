@@ -36,6 +36,7 @@ import {
   changesSince,
   isEmptyChanges,
   readSchemaRow,
+  readViews,
   sqliteMutationTx,
   sqliteRecordStore,
 } from "./store";
@@ -502,6 +503,107 @@ export class Workspace extends DurableObject<Env> {
       fingerprint,
       digest: await workspaceDigest(records, links),
     };
+  }
+
+  /** Counts, size, schema fingerprint, content digest and version. */
+  async describe() {
+    return outcome(async () => {
+      this.assertLive();
+      return { ...(await this.summary()), version: this.version().version };
+    });
+  }
+
+  /** The whole workspace, in the shape importSnapshot takes (backups). */
+  async exportSnapshot(): Promise<WorkspaceSnapshot & { version: number }> {
+    this.assertLive();
+    const records = this.sql
+      .exec<{
+        id: string;
+        entity: string;
+        data: string;
+        created_at: number;
+        updated_at: number;
+      }>("select id, entity, data, created_at, updated_at from records")
+      .toArray()
+      .map((row) => ({
+        id: row.id,
+        entity: row.entity,
+        data: JSON.parse(row.data),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }));
+    const links = this.sql
+      .exec<{
+        id: string;
+        link: string;
+        source_id: string;
+        target_id: string;
+        created_at: number;
+      }>("select id, link, source_id, target_id, created_at from record_links")
+      .toArray()
+      .map((row) => ({
+        id: row.id,
+        link: row.link,
+        sourceId: row.source_id,
+        targetId: row.target_id,
+        createdAt: row.created_at,
+      }));
+    return {
+      version: this.version().version,
+      schema: this.liveSchema(),
+      records,
+      links,
+      views: readViews(this.sql),
+    };
+  }
+
+  /**
+   * Point-in-time recovery: rewinds this workspace's whole database to how
+   * it was at `at` (ms since the epoch, within the last 30 days) or at a
+   * bookmark (such as the `undo` of an earlier restore). The object
+   * restarts to apply it; browsers then get a full snapshot, since their
+   * version is ahead of the restored one. Returns the bookmark to undo it.
+   */
+  async restoreTo(target: { at?: number; bookmark?: string }) {
+    return outcome(async () => {
+      this.assertLive();
+      const { at, bookmark: given } = target;
+      if (!given && (!Number.isFinite(at) || (at as number) > Date.now())) {
+        throw new HttpError(400, "Give a time in the past, or a bookmark.");
+      }
+      let undo: string;
+      let bookmark: string;
+      try {
+        undo = await this.ctx.storage.getCurrentBookmark();
+        bookmark =
+          given ?? (await this.ctx.storage.getBookmarkForTime(at as number));
+        await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+      } catch (error) {
+        throw new HttpError(
+          500,
+          `Restore failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      for (const socket of this.ctx.getWebSockets()) {
+        try {
+          socket.close(1012, "Workspace restored");
+        } catch {
+          // Already closing.
+        }
+      }
+      // Restart after this call returns, so the restore takes effect.
+      this.ctx.waitUntil(
+        (async () => {
+          await scheduler.wait(50);
+          this.ctx.abort("Restoring a point in time");
+        })(),
+      );
+      return {
+        restoredTo: at ? new Date(at).toISOString() : undefined,
+        bookmark,
+        undo,
+      };
+    });
   }
 
   /** Deleting the account: close every browser and drop the database. */

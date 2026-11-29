@@ -5,6 +5,7 @@ import {
 import { describeRedirectTarget, OAUTH_SCOPES } from "@/lib/oauth/core";
 import { safeEqual } from "@/lib/security/crypto";
 import { SYNC_PROTOCOL } from "@/lib/sync/protocol";
+import { listBackupDays, readWorkspaceBackup, runBackup } from "./backups";
 import { deleteAccount } from "./control/account";
 import { createApiKey, listApiKeys, revokeApiKey } from "./control/api-keys";
 import {
@@ -474,9 +475,80 @@ route("POST", "/admin/import/control", async (request, env) => {
   return json(await importControl(env, await readJson(request)));
 });
 
+// --- Admin (backups and restores) --------------------------------------------
+
+/** What a workspace holds: counts, fingerprint and digest (checks). */
+route("GET", "/admin/workspace/:userId", async (request, env, params) => {
+  requireAdmin(request, env);
+  return json(unwrap(await workspaceOf(env, params.userId).describe()));
+});
+
+/** Takes a backup now, as the nightly job does. */
+route("POST", "/admin/backup", async (request, env) => {
+  requireAdmin(request, env);
+  return json(await runBackup(env));
+});
+
+route("GET", "/admin/backups", async (request, env) => {
+  requireAdmin(request, env);
+  return json({ days: await listBackupDays(env) });
+});
+
+/**
+ * Rewinds one workspace to a time within the last 30 days ({ userId, at })
+ * or to a bookmark ({ userId, bookmark }, e.g. the `undo` of a restore).
+ */
+route("POST", "/admin/restore/workspace", async (request, env) => {
+  requireAdmin(request, env);
+  const body = await readJson(request);
+  if (typeof body.userId !== "string") {
+    throw new HttpError(400, "userId is required.");
+  }
+  const at =
+    body.at === undefined
+      ? undefined
+      : typeof body.at === "number"
+        ? body.at
+        : Date.parse(String(body.at));
+  return json(
+    unwrap(
+      await workspaceOf(env, body.userId).restoreTo({
+        at,
+        bookmark: typeof body.bookmark === "string" ? body.bookmark : undefined,
+      }),
+    ),
+  );
+});
+
+/** Replaces one workspace with its nightly backup from { userId, day }. */
+route("POST", "/admin/restore/backup", async (request, env) => {
+  requireAdmin(request, env);
+  const body = await readJson(request);
+  if (typeof body.userId !== "string" || typeof body.day !== "string") {
+    throw new HttpError(400, "userId and day are required.");
+  }
+  const snapshot = await readWorkspaceBackup(env, body.day, body.userId);
+  return json({
+    userId: body.userId,
+    day: body.day,
+    ...unwrap(
+      await workspaceOf(env, body.userId).importSnapshot(snapshot, true),
+    ),
+  });
+});
+
 route("GET", "/health", () => new Response("OK"));
 
 export default {
+  /** The nightly backup (triggers.crons in wrangler.jsonc). */
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      runBackup(env).then((result) =>
+        console.log(`[backup] ${JSON.stringify(result)}`),
+      ),
+    );
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     for (const [method, pattern, handler] of routes) {
