@@ -1,17 +1,18 @@
 "use client";
 
-import type { Zero } from "@rocicorp/zero";
 import { useMemo } from "react";
 import type { SchemaSpec } from "@/lib/schema/spec";
+import type { MutationResult, SyncClient } from "@/lib/sync/client";
+import type { SaveViewArgs } from "@/lib/sync/mutators";
 import { parseViewRecord, sortViews, type ViewSpec } from "@/lib/views/spec";
-import { mutators, type SaveViewArgs } from "@/lib/zero/mutators";
 import { type Dataset, evaluateQuery } from "./engine";
 import { normalizeDataQuery, type QueryObject } from "./query";
 
 /**
- * The browser's handle on a workspace. Reads run SuperQL over the rows Zero
- * has synced, so they are instant and work offline; writes apply locally at
- * once and are confirmed (or rolled back) by the server shortly after.
+ * The browser's handle on a workspace. Reads run SuperQL over the synced
+ * copy (lib/sync/client.ts), so they are instant and work offline; writes
+ * apply locally at once and are confirmed (or rolled back) by the server
+ * shortly after.
  */
 
 export type QueryResult = {
@@ -121,20 +122,17 @@ export function chunksToOperations(chunks: TxChunk[]) {
 
 /** Turns a mutation's client and server outcomes into errors. */
 async function settle(
-  result: {
-    client: Promise<{ type: string; error?: { message?: string } }>;
-    server: Promise<{ type: string; error?: { message?: string } }>;
-  },
+  result: MutationResult,
   onServerError: (message: string) => void,
 ) {
   void result.server.then((outcome) => {
     if (outcome.type === "error") {
-      onServerError(outcome.error?.message ?? "The server rejected a change.");
+      onServerError(outcome.error.message || "The server rejected a change.");
     }
   });
   const local = await result.client;
   if (local.type === "error") {
-    throw new Error(local.error?.message ?? "Could not save the change.");
+    throw new Error(local.error.message || "Could not save the change.");
   }
 }
 
@@ -146,7 +144,7 @@ export type WorkspaceData = {
 };
 
 export function createDataClient(
-  zero: Zero,
+  sync: Pick<SyncClient, "mutate">,
   current: () => WorkspaceData,
   useWorkspaceData: () => WorkspaceData,
   onServerError: (message: string) => void,
@@ -181,12 +179,7 @@ export function createDataClient(
       const chunks = Array.isArray(input) ? input : [input];
       const operations = chunksToOperations(chunks);
       if (operations.length === 0) return;
-      await settle(
-        zero.mutate(
-          mutators.data.transact({ operations: operations as never }),
-        ) as never,
-        onServerError,
-      );
+      await settle(sync.mutate("data.transact", { operations }), onServerError);
     },
     tx: transactionBuilder(),
     useViews() {
@@ -200,16 +193,10 @@ export function createDataClient(
       );
     },
     async saveView(view) {
-      await settle(
-        zero.mutate(mutators.views.save(toJson(view) as SaveViewArgs)) as never,
-        onServerError,
-      );
+      await settle(sync.mutate("views.save", toJson(view)), onServerError);
     },
     async deleteView(id) {
-      await settle(
-        zero.mutate(mutators.views.delete({ id })) as never,
-        onServerError,
-      );
+      await settle(sync.mutate("views.delete", { id }), onServerError);
     },
   };
 }

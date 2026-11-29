@@ -1,7 +1,5 @@
 "use client";
 
-import { Zero } from "@rocicorp/zero";
-import { useQuery, ZeroProvider } from "@rocicorp/zero/react";
 import {
   createContext,
   type ReactNode,
@@ -11,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { auth } from "@/lib/auth/client";
@@ -21,9 +20,8 @@ import {
 } from "@/lib/data/client";
 import { createDataset } from "@/lib/data/engine";
 import type { SchemaSpec } from "@/lib/schema/spec";
-import { mutators } from "@/lib/zero/mutators";
-import { queries } from "@/lib/zero/queries";
-import { schema as zeroSchema } from "@/lib/zero/schema";
+import { SyncClient } from "@/lib/sync/client";
+import { idbStorage } from "@/lib/sync/storage";
 import { AuthScreen } from "./auth-screen";
 import { Spinner } from "./ui/status";
 
@@ -52,7 +50,7 @@ export function useWorkspace(): WorkspaceSession {
   return session;
 }
 
-/** The workspace data client, already connected to zero-cache. */
+/** The workspace data client, already synced. */
 export function useUserDB(): DataClient {
   return useWorkspace().dataClient;
 }
@@ -65,7 +63,7 @@ function useWorkspaceData(): WorkspaceData {
 
 /**
  * Inject a session directly. Used by the e2e harness and unit tests, which
- * supply a fake client instead of connecting to zero-cache.
+ * supply a fake client instead of syncing with the server.
  */
 export function WorkspaceSessionProvider({
   value,
@@ -81,6 +79,9 @@ export function WorkspaceSessionProvider({
   );
 }
 
+const byId = (left: { id: string }, right: { id: string }) =>
+  left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+
 function Centered({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-screen place-items-center">{children}</main>
@@ -90,16 +91,17 @@ function Centered({ children }: { children: ReactNode }) {
 /**
  * Establishes the workspace session once, above the router.
  *
- * After sign-in, one Zero client syncs the person's schema, records, links
- * and views into the browser (IndexedDB), and every page reads from that
- * local copy. Nothing below this provider renders until the first sync is
- * ready, which is what lets `useWorkspace` return a non-null value.
+ * After sign-in, one SyncClient keeps the person's schema, records, links
+ * and views in the browser (IndexedDB) in step with their Workspace on the
+ * server, and every page reads from that local copy. Nothing below this
+ * provider renders until a first copy is ready, which is what lets
+ * `useWorkspace` return a non-null value.
  */
 export function WorkspaceProvider({
-  cacheURL,
+  syncURL,
   children,
 }: {
-  cacheURL: string;
+  syncURL: string;
   children: ReactNode;
 }) {
   const state = auth.useAuth();
@@ -107,8 +109,26 @@ export function WorkspaceProvider({
   const [initialSchema, setInitialSchema] = useState<SchemaSpec>();
   const [error, setError] = useState("");
 
+  const sync = useMemo(() => {
+    if (!user) return null;
+    const clientId = crypto.randomUUID();
+    return new SyncClient({
+      url: syncURL,
+      token: user.token,
+      clientId,
+      storage: idbStorage(user.id, clientId),
+      onUnauthorized: () => auth.expire(),
+      checkSession: async () => {
+        const response = await fetch("/api/session", {
+          headers: { authorization: `Bearer ${user.token}` },
+        }).catch(() => undefined);
+        return response?.status !== 401;
+      },
+    });
+  }, [syncURL, user]);
+
   useEffect(() => {
-    if (!user) {
+    if (!user || !sync) {
       setInitialSchema(undefined);
       setError("");
       return;
@@ -118,10 +138,22 @@ export function WorkspaceProvider({
       .then((result) => {
         if (active) setInitialSchema(result.schema);
       })
-      .catch((caught) => {
+      .catch(async (caught) => {
         if (caught instanceof ApiError && caught.status === 401) {
           auth.expire();
           return;
+        }
+        // Offline: open the copy saved in this browser, if there is one.
+        if (!(caught instanceof ApiError)) {
+          await Promise.race([
+            sync.whenReady(),
+            new Promise((resolve) => setTimeout(resolve, 3000)),
+          ]);
+          const saved = sync.getSnapshot().state.schema?.spec;
+          if (saved && active) {
+            setInitialSchema(saved);
+            return;
+          }
         }
         if (active) {
           setError(
@@ -134,26 +166,13 @@ export function WorkspaceProvider({
     return () => {
       active = false;
     };
-  }, [user]);
-
-  const zero = useMemo(() => {
-    if (!user) return null;
-    return new Zero({
-      cacheURL,
-      userID: user.id,
-      auth: user.token,
-      schema: zeroSchema,
-      mutators,
-      context: { userId: user.id },
-      kvStore: "idb",
-    });
-  }, [cacheURL, user]);
+  }, [user, sync]);
 
   useEffect(() => {
     return () => {
-      void zero?.close();
+      sync?.close();
     };
-  }, [zero]);
+  }, [sync]);
 
   if (state.isLoading)
     return (
@@ -167,7 +186,7 @@ export function WorkspaceProvider({
         {state.error.message}
       </main>
     );
-  if (!user || !zero) return <AuthScreen />;
+  if (!user || !sync) return <AuthScreen />;
   if (error)
     return (
       <main className="grid min-h-screen place-items-center p-6">
@@ -195,29 +214,30 @@ export function WorkspaceProvider({
     );
 
   return (
-    <ZeroProvider zero={zero}>
-      <SyncedWorkspace zero={zero} user={user} initialSchema={initialSchema}>
-        {children}
-      </SyncedWorkspace>
-    </ZeroProvider>
+    <SyncedWorkspace sync={sync} user={user} initialSchema={initialSchema}>
+      {children}
+    </SyncedWorkspace>
   );
 }
 
 function SyncedWorkspace({
-  zero,
+  sync,
   user,
   initialSchema,
   children,
 }: {
-  zero: Zero;
+  sync: SyncClient;
   user: WorkspaceUser;
   initialSchema: SchemaSpec;
   children: ReactNode;
 }) {
-  const [schemaRow] = useQuery(queries.workspace.schema());
-  const [records, recordsResult] = useQuery(queries.workspace.records());
-  const [links] = useQuery(queries.workspace.links());
-  const [views] = useQuery(queries.workspace.views());
+  const snapshot = useSyncExternalStore(
+    sync.subscribe,
+    sync.getSnapshot,
+    sync.getSnapshot,
+  );
+  const { state: synced, ready } = snapshot;
+  const schemaRow = synced.schema;
   const [override, setOverride] = useState<{
     spec: SchemaSpec;
     at: number;
@@ -229,30 +249,37 @@ function SyncedWorkspace({
   const schema =
     override && (!schemaRow || override.at > schemaRow.updatedAt)
       ? override.spec
-      : ((schemaRow?.spec as SchemaSpec | undefined) ?? initialSchema);
+      : (schemaRow?.spec ?? initialSchema);
 
+  // Rows in id order, as Zero returned them, so unsorted lists keep the
+  // order they always had.
   const dataset = useMemo(
     () =>
       createDataset(
-        records.map((record) => ({
+        [...synced.records.values()].sort(byId).map((record) => ({
           id: record.id,
           entity: record.entity,
-          data: record.data as Record<string, unknown>,
+          data: record.data,
           createdAt: record.createdAt,
         })),
-        links,
+        [...synced.links.values()].sort(byId),
       ),
-    [records, links],
+    [synced.records, synced.links],
+  );
+
+  const views = useMemo(
+    () => [...synced.views.values()] as unknown as Record<string, unknown>[],
+    [synced.views],
   );
 
   const data = useMemo<WorkspaceData>(
     () => ({
       schema,
       dataset,
-      views: views as unknown as Record<string, unknown>[],
-      isLoading: recordsResult.type === "unknown" && records.length === 0,
+      views,
+      isLoading: !ready && synced.records.size === 0,
     }),
-    [schema, dataset, views, recordsResult.type, records.length],
+    [schema, dataset, views, ready, synced.records.size],
   );
   const latest = useRef(data);
   latest.current = data;
@@ -264,12 +291,12 @@ function SyncedWorkspace({
   const dataClient = useMemo(
     () =>
       createDataClient(
-        zero,
+        sync,
         () => latest.current,
         useWorkspaceData,
         reportServerError,
       ),
-    [zero, reportServerError],
+    [sync, reportServerError],
   );
 
   const session = useMemo<WorkspaceSession>(

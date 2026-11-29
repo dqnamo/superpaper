@@ -9,14 +9,14 @@ export function SetupScreen() {
           <h1 className="text-lg font-semibold tracking-tight">Superpaper</h1>
         </div>
         <h2 className="text-2xl font-semibold tracking-tight">
-          Connect the database
+          Connect the backend
         </h2>
         <p className="mt-2 text-sm leading-6 text-grayscale-10">
-          The app is built, but it needs Postgres, a running zero-cache, and the
-          server secrets before sign-in can work.
+          The app is built, but it needs the superpaper-api Worker before
+          sign-in can work. Run it locally and point API_ORIGIN at it.
         </p>
         <pre className="mt-6 overflow-x-auto rounded-xl border border-grayscale-4 bg-grayscale-1 p-4 font-mono text-xs leading-6 text-grayscale-11">
-          cp .env.example .env.local{`\n`}pnpm db:migrate{`\n`}pnpm dev:zero
+          cp .env.example .env.local{`\n`}pnpm dev:api
         </pre>
       </section>
     </main>

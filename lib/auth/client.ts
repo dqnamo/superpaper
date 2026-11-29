@@ -1,11 +1,11 @@
 "use client";
 
-import { dropAllDatabases } from "@rocicorp/zero";
 import { useEffect, useSyncExternalStore } from "react";
+import { dropSyncDatabases } from "@/lib/sync/storage";
 
 /**
  * Browser sign-in state. The session token from /api/auth/verify is kept in
- * localStorage and sent as a bearer token to the API and to zero-cache.
+ * localStorage and sent as a bearer token to the API and the sync socket.
  */
 
 const STORAGE_KEY = "superpaper.session";
@@ -126,9 +126,9 @@ export const auth = {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(`${STORAGE_KEY}.user`);
     setState({ user: null, isLoading: false });
-    // Let the workspace unmount and close its Zero client first.
+    // Let the workspace unmount and close its sync client first.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await dropAllDatabases().catch(() => undefined);
+    await dropSyncDatabases().catch(() => undefined);
     if (token) {
       await fetch("/api/session", {
         method: "DELETE",

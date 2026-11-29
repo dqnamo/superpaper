@@ -1,0 +1,27 @@
+// The Superpaper backend: API, MCP, OAuth and browser sync.
+// One SQLite-backed Durable Object per person holds their workspace; D1
+// holds accounts, sessions, API keys and OAuth.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "superpaper-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "superpaper-control",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": { "APP_ORIGIN": "https://superpaper.app" },
+  "observability": { "enabled": true }
+  // Secrets (wrangler secret put): OAUTH_TOKEN_PEPPER (the value the Postgres
+  // deployment used, so sessions, keys and tokens keep verifying),
+  // EMAIL_WORKER_URL, EMAIL_WORKER_SECRET, and ADMIN_SECRET while migrating.
+}

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { SetupScreen } from "@/components/setup-screen";
 import { WorkspaceProvider } from "@/components/workspace-provider";
-import { getServerEnv, isConfigured } from "@/lib/server/env";
+import { isConfigured, syncURL } from "@/lib/app-env";
 
 export default async function WorkspaceLayout({
   children,
@@ -11,11 +11,11 @@ export default async function WorkspaceLayout({
   children: ReactNode;
 }) {
   // Read configuration per request, not at build time, so one build can be
-  // pointed at any zero-cache.
+  // pointed at any backend.
   await connection();
   if (!isConfigured()) return <SetupScreen />;
   return (
-    <WorkspaceProvider cacheURL={getServerEnv().NEXT_PUBLIC_ZERO_CACHE_URL}>
+    <WorkspaceProvider syncURL={syncURL()}>
       <AppShell>{children}</AppShell>
     </WorkspaceProvider>
   );
