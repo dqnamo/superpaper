@@ -14,6 +14,8 @@ export default defineConfig(async () => ({
           OAUTH_TOKEN_PEPPER: "test-pepper-0123456789",
           ADMIN_SECRET: "test-admin-secret",
           EMAIL_DEV_LOG: "1",
+          // Tests read codes from the log, not the Email binding.
+          EMAIL_FROM_ADDRESS: "",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

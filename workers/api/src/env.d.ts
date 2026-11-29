@@ -10,7 +10,18 @@ declare namespace Cloudflare {
     OAUTH_TOKEN_PEPPER: string;
     /** Guards /admin/import/*, used by the data migration. */
     ADMIN_SECRET?: string;
-    /** The superpaper-email Worker that sends sign-in codes. */
+    /** Email Sending binding for sign-in codes, and the sender. */
+    EMAIL?: {
+      send(message: {
+        from: { email: string; name?: string };
+        to: string;
+        subject: string;
+        text: string;
+      }): Promise<unknown>;
+    };
+    EMAIL_FROM_ADDRESS?: string;
+    EMAIL_FROM_NAME?: string;
+    /** Or: the superpaper-email Worker. */
     EMAIL_WORKER_URL?: string;
     EMAIL_WORKER_SECRET?: string;
     /** "1" in local development: log sign-in codes instead of emailing them. */
