@@ -12,11 +12,21 @@ browser ──▶ superpaper.app (Next.js UI on Vercel)
               └─ send_email binding: sign-in codes from login@superpaper.app
 ```
 
-**Status (2026-11-29):** deployed. `superpaper-api` serves
-`api.superpaper.app` with D1 `superpaper-control` and R2 `superpaper-backups`
-(both Western Europe), and holds a verified copy of production. The Vercel
-preview of the `cloudflare-workspace-spike` branch uses it; superpaper.app
-itself still runs on Postgres until the cut-over.
+**Status:** live since 2026-11-29 16:10 UTC. superpaper.app (Vercel, UI
+only) forwards to `superpaper-api` on `api.superpaper.app`, with D1
+`superpaper-control` and R2 `superpaper-backups` (both Western Europe).
+Production data was copied from PlanetScale and verified record by record
+before the switch; Postgres's last write predates the copy, so nothing was
+lost.
+
+Rollback, if ever needed: promote the previous production deployment in
+Vercel (it still talks to PlanetScale and Railway's zero-cache, which are
+left running for now). Anything written on Cloudflare after 16:10 would not
+be in Postgres. Once you're happy, retire PlanetScale `superpaper`, the
+Railway zero-cache service, the `superpaper-email` Worker, and the unused
+Vercel variables (`DATABASE_URL`, `NEXT_PUBLIC_ZERO_CACHE_URL`,
+`OAUTH_TOKEN_PEPPER`, `APP_ORIGIN`, `EMAIL_WORKER_*`, and the old
+Superlayer/Instant ones).
 
 Nothing else runs: no database server, no sync server, no connection limits
 or regions to line up.
