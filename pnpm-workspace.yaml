@@ -1,10 +1,12 @@
 allowBuilds:
   '@parcel/watcher': false
   '@rocicorp/zero-sqlite3': true
+  esbuild: true
   msgpackr-extract: false
   protobufjs: false
   sharp: false
   unrs-resolver: false
+  workerd: true
 minimumReleaseAgeExclude:
   - '@superlayer/admin@2.0.1'
   - '@superlayer/cli@2.0.1'
@@ -15,3 +17,6 @@ minimumReleaseAgeExclude:
   - '@superlayer/version@2.0.1'
   - '@superlayer/webhooks@2.0.1'
   - '@rocicorp/zero@1.11.5'
+packages:
+  - .
+  - workers/*

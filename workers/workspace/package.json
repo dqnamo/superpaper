@@ -1,0 +1,27 @@
+{
+  "name": "superpaper-workspace-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "types": "wrangler types --include-runtime=false",
+    "export": "node scripts/export-workspace.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.0.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.0",
+    "@cloudflare/workers-types": "5.20261122.2",
+    "@modelcontextprotocol/client": "2.0.0",
+    "@types/node": "^20.19.43",
+    "postgres": "^3.4.7",
+    "typescript": "^5",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.169.0"
+  }
+}

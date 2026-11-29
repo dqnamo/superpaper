@@ -1,0 +1,25 @@
+// Spike: Superpaper's workspace data on Cloudflare primitives.
+// One SQLite-backed Durable Object per person holds their schema, records,
+// links and views. D1 holds the shared tables (only API keys in the spike).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "superpaper-workspace",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "superpaper-control",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+  // Secrets: OAUTH_TOKEN_PEPPER (same value as the Next.js app, so existing
+  // pp_ keys verify) and ADMIN_SECRET (guards /admin/import).
+}
