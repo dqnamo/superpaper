@@ -32,8 +32,14 @@ import {
   revokeToken,
   rotateRefreshToken,
   verifyMcpAccessToken,
+  verifySyncAccessToken,
 } from "./control/oauth";
 import { createSuperpaperMcpServer, unwrap } from "./mcp";
+
+import {
+  SYNC_ACCESS_HEADER,
+  type SyncSocketAccess,
+} from "./workspace/workspace";
 
 export { Workspace } from "./workspace/workspace";
 
@@ -345,16 +351,43 @@ const oauthRoutes: Record<string, Handler> = {
   },
 };
 
+/**
+ * Apps built with the Superpaper SDK run the OAuth flow from their own
+ * origin in the browser, so these endpoints answer cross-origin requests.
+ * None of them reads cookies or any other ambient credential: registration
+ * is open, and the token endpoint wants the PKCE verifier or a refresh
+ * token, which only the app has.
+ */
+const CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+  "access-control-max-age": "86400",
+};
+
+function withCors(response: Response): Response {
+  const result = new Response(response.body, response);
+  for (const [name, value] of Object.entries(CORS_HEADERS)) {
+    result.headers.set(name, value);
+  }
+  return result;
+}
+
+const corsPreflight: Handler = () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
 for (const [pathname, handler] of Object.entries(oauthRoutes)) {
+  route("OPTIONS", pathname, corsPreflight);
   route("POST", pathname, async (request, env, params) => {
     try {
-      return await handler(request, env, params);
+      return withCors(await handler(request, env, params));
     } catch (error) {
-      return oauthErrorResponse(error);
+      return withCors(oauthErrorResponse(error));
     }
   });
 }
 
+route("OPTIONS", "/.well-known/oauth-authorization-server", corsPreflight);
 route("GET", "/.well-known/oauth-authorization-server", (_request, env) =>
   Response.json(
     {
@@ -369,7 +402,7 @@ route("GET", "/.well-known/oauth-authorization-server", (_request, env) =>
       code_challenge_methods_supported: ["S256"],
       scopes_supported: OAUTH_SCOPES,
     },
-    { headers: { "cache-control": "public, max-age=3600" } },
+    { headers: { "cache-control": "public, max-age=3600", ...CORS_HEADERS } },
   ),
 );
 
@@ -422,8 +455,37 @@ for (const method of ["GET", "POST", "DELETE"]) {
 // --- Sync -------------------------------------------------------------------
 
 /**
+ * Who a sync token belongs to and what its socket may do. Superpaper's own
+ * web app signs in with a session token and gets everything; an app built
+ * with the SDK brings an OAuth access token bound to the sync resource,
+ * which needs `schema:read` and `data:read` to connect and `data:write` to
+ * write, and stops working when it expires.
+ */
+async function syncAccess(
+  env: Env,
+  token: string,
+): Promise<{ userId: string; access: SyncSocketAccess } | undefined> {
+  const user = await verifySessionToken(env, token);
+  if (user) return { userId: user.id, access: {} };
+  const app = await verifySyncAccessToken(env, token);
+  if (!app) return undefined;
+  if (!app.scopes.includes("schema:read") || !app.scopes.includes("data:read"))
+    throw new HttpError(
+      403,
+      "Syncing needs the schema:read and data:read scopes.",
+    );
+  return {
+    userId: app.userId,
+    access: {
+      ...(app.scopes.includes("data:write") ? {} : { readOnly: true }),
+      expiresAt: app.expiresAt,
+    },
+  };
+}
+
+/**
  * The browser's sync socket. Browsers can't set headers on a WebSocket, so
- * the session token comes as the second subprotocol, after SYNC_PROTOCOL.
+ * the token comes as the second subprotocol, after SYNC_PROTOCOL.
  */
 route("GET", "/sync", async (request, env) => {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
@@ -433,13 +495,18 @@ route("GET", "/sync", async (request, env) => {
     .split(",")
     .map((value) => value.trim());
   const token = protocols[0] === SYNC_PROTOCOL ? protocols[1] : undefined;
-  const user = token ? await verifySessionToken(env, token) : undefined;
-  if (!user) {
+  const owner = token ? await syncAccess(env, token) : undefined;
+  if (!owner) {
     return new Response("Your session is invalid or expired.", {
       status: 401,
     });
   }
-  return workspaceOf(env, user.id).fetch(request);
+  // Set here, always, so a browser can't send its own.
+  const headers = new Headers(request.headers);
+  headers.set(SYNC_ACCESS_HEADER, JSON.stringify(owner.access));
+  return workspaceOf(env, owner.userId).fetch(
+    new Request(request, { headers }),
+  );
 });
 
 // --- Admin (data migration) -------------------------------------------------

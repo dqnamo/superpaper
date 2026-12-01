@@ -30,6 +30,24 @@ The same SuperQL evaluator (`lib/data/engine.ts`) and write logic (`lib/data/tra
 - Permanent, user-managed `pp_` API keys for headless MCP clients and the REST schema and record API. Keys grant full data access, are stored only as domain-separated HMAC hashes, and remain active until revoked.
 - Stateless Streamable HTTP MCP at `/mcp` using `@modelcontextprotocol/server` v2 with `schema_get`, `schema_plan`, `schema_apply`, generic SuperQL `query` and `transact`, plus `views_list`, `views_run`, `views_create`, `views_update`, and `views_delete`.
 
+## Building apps on Superpaper
+
+[`@dqnamo/superpaper-react`](packages/react) lets other apps work with a person's
+workspace. People sign in with their Superpaper account through OAuth, and the
+app gets the same sync engine and query evaluator as the web app: instant
+queries over a local copy, optimistic writes, live updates, and offline
+support. [`examples/tasks`](examples/tasks) is a working example.
+
+Apps get an OAuth access token bound to `${APP_ORIGIN}/sync` (the `resource`
+parameter), which opens the sync socket and nothing else. MCP tokens can't
+open it, and sync tokens can't be used for MCP. A socket needs `schema:read`
+and `data:read`. Without `data:write`, every write is refused. When the token
+expires (after an hour), the socket is closed with code 4401 and the SDK
+reconnects with a refreshed token. The OAuth endpoints answer cross-origin
+requests, since apps run the flow from their own origin. The token response
+includes a `user_id` that is stable per person and app, so apps never see
+account ids.
+
 ## Local setup
 
 You need Node 24. Everything runs locally under Wrangler; there is no database to install.

@@ -7,6 +7,15 @@ import type { SaveViewArgs } from "@/lib/sync/mutators";
 import { parseViewRecord, sortViews, type ViewSpec } from "@/lib/views/spec";
 import { type Dataset, evaluateQuery } from "./engine";
 import { normalizeDataQuery, type QueryObject } from "./query";
+import {
+  chunksToOperations,
+  type TxBuilders,
+  type TxChunk,
+  toJson,
+  transactionBuilder,
+} from "./tx";
+
+export { chunksToOperations, type TxChunk, transactionBuilder };
 
 /**
  * The browser's handle on a workspace. Reads run SuperQL over the synced
@@ -20,105 +29,6 @@ export type QueryResult = {
   isLoading: boolean;
   error?: Error;
 };
-
-export type TxChunk = {
-  action: "upsert" | "merge" | "delete" | "link" | "unlink";
-  entity: string;
-  id: string;
-  data?: Record<string, unknown>;
-  label?: string;
-  targetIds?: string | string[];
-};
-
-type TxBuilder = {
-  update(data: Record<string, unknown>): TxChunk;
-  merge(data: Record<string, unknown>): TxChunk;
-  delete(): TxChunk;
-  link(links: Record<string, string | string[]>): TxChunk;
-  unlink(links: Record<string, string | string[]>): TxChunk;
-};
-
-export type DataClient = {
-  useQuery(query: Record<string, unknown> | null): QueryResult;
-  queryOnce(query: Record<string, unknown>): Promise<{ data: unknown }>;
-  transact(chunks: TxChunk | TxChunk[]): Promise<void>;
-  tx: Record<string, Record<string, TxBuilder>>;
-  useViews(): { views: ViewSpec[]; isLoading: boolean };
-  saveView(view: SaveViewArgs): Promise<void>;
-  deleteView(id: string): Promise<void>;
-};
-
-/** Builder for `client.tx[entity][id].update(...)`-style writes. */
-export function transactionBuilder(): DataClient["tx"] {
-  return new Proxy({} as DataClient["tx"], {
-    get(_, entity: string) {
-      return new Proxy({} as Record<string, TxBuilder>, {
-        get(__, id: string): TxBuilder {
-          const relations = (
-            action: "link" | "unlink",
-            links: Record<string, string | string[]>,
-          ) => {
-            const [label, targetIds] = Object.entries(links)[0] ?? [];
-            return { action, entity, id, label, targetIds };
-          };
-          return {
-            update: (data) => ({ action: "upsert", entity, id, data }),
-            merge: (data) => ({ action: "merge", entity, id, data }),
-            delete: () => ({ action: "delete", entity, id }),
-            link: (links) => relations("link", links),
-            unlink: (links) => relations("unlink", links),
-          };
-        },
-      });
-    },
-  });
-}
-
-/** Dates become ISO strings and `undefined` disappears, for JSON args. */
-function toJson(value: unknown): unknown {
-  if (value instanceof Date) return value.toISOString();
-  if (Array.isArray(value)) return value.map(toJson);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, item]) => item !== undefined)
-        .map(([key, item]) => [key, toJson(item)]),
-    );
-  }
-  return value;
-}
-
-export function chunksToOperations(chunks: TxChunk[]) {
-  return chunks.flatMap((chunk) => {
-    if (chunk.action === "link" || chunk.action === "unlink") {
-      // Pickers use "" for "no relation"; it is not a target.
-      const targetIds = (
-        Array.isArray(chunk.targetIds) ? chunk.targetIds : [chunk.targetIds]
-      ).filter((id): id is string => Boolean(id));
-      if (!chunk.label || targetIds.length === 0) return [];
-      return [
-        {
-          action: chunk.action,
-          entity: chunk.entity,
-          id: chunk.id,
-          label: chunk.label,
-          targetIds,
-        },
-      ];
-    }
-    if (chunk.action === "delete") {
-      return [{ action: "delete", entity: chunk.entity, id: chunk.id }];
-    }
-    return [
-      {
-        action: chunk.action,
-        entity: chunk.entity,
-        id: chunk.id,
-        data: toJson(chunk.data ?? {}),
-      },
-    ];
-  });
-}
 
 /** Turns a mutation's client and server outcomes into errors. */
 async function settle(
@@ -135,6 +45,16 @@ async function settle(
     throw new Error(local.error.message || "Could not save the change.");
   }
 }
+
+export type DataClient = {
+  useQuery(query: Record<string, unknown> | null): QueryResult;
+  queryOnce(query: Record<string, unknown>): Promise<{ data: unknown }>;
+  transact(chunks: TxChunk | TxChunk[]): Promise<void>;
+  tx: TxBuilders;
+  useViews(): { views: ViewSpec[]; isLoading: boolean };
+  saveView(view: SaveViewArgs): Promise<void>;
+  deleteView(id: string): Promise<void>;
+};
 
 export type WorkspaceData = {
   schema: SchemaSpec;
