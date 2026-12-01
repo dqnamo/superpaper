@@ -41,7 +41,7 @@ function Tasks() {
 }
 ```
 
-A complete app is in [`examples/tasks`](../../examples/tasks).
+A complete example app (`examples/tasks`) lives in the Superpaper repo.
 
 ## Signing in
 
