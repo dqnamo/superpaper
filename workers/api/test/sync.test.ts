@@ -1,10 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import {
-  type ClientMessage,
-  type ServerMessage,
-  SYNC_PROTOCOL,
-} from "@/lib/sync/protocol";
+import { type ServerMessage, SYNC_PROTOCOL } from "@/lib/sync/protocol";
 import {
   api,
   connectMcp,
@@ -14,93 +10,7 @@ import {
   ORIGIN,
   signIn,
 } from "./helpers";
-
-type SyncMessage = Extract<ServerMessage, { t: "sync" }>;
-
-/** A sync socket with a queue of what the server sent. */
-class TestSocket {
-  private queue: ServerMessage[] = [];
-  private waiters: (() => void)[] = [];
-
-  constructor(public socket: WebSocket) {
-    socket.accept();
-    socket.addEventListener("message", (event) => {
-      this.queue.push(JSON.parse(event.data as string));
-      for (const wake of this.waiters.splice(0)) wake();
-    });
-  }
-
-  static async open(token: string) {
-    const response = await exports.default.fetch(
-      new Request(`${ORIGIN}/sync`, {
-        headers: {
-          upgrade: "websocket",
-          "sec-websocket-protocol": `${SYNC_PROTOCOL}, ${token}`,
-        },
-      }),
-    );
-    if (!response.webSocket) {
-      throw new Error(`No socket (${response.status})`);
-    }
-    expect(response.headers.get("sec-websocket-protocol")).toBe(SYNC_PROTOCOL);
-    return new TestSocket(response.webSocket);
-  }
-
-  send(message: ClientMessage) {
-    this.socket.send(JSON.stringify(message));
-  }
-
-  /** The next message matching `match`, waiting up to two seconds. */
-  async next<T extends ServerMessage>(
-    match: (message: ServerMessage) => boolean = () => true,
-  ): Promise<T> {
-    const deadline = Date.now() + 2000;
-    for (;;) {
-      const index = this.queue.findIndex(match);
-      if (index >= 0) return this.queue.splice(index, 1)[0] as T;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out; queue: ${JSON.stringify(this.queue)}`);
-      }
-      await new Promise<void>((resolve) => {
-        this.waiters.push(resolve);
-        setTimeout(resolve, 50);
-      });
-    }
-  }
-
-  /** Reads a whole sync (all its parts). */
-  async sync(): Promise<SyncMessage[]> {
-    const parts: SyncMessage[] = [];
-    for (;;) {
-      const part = await this.next<SyncMessage>((m) => m.t === "sync");
-      parts.push(part);
-      if (!part.partial) return parts;
-    }
-  }
-
-  async hello(version = 0, clientIds = ["tab-1"]) {
-    this.send({ t: "hello", version, clientIds });
-    const parts = await this.sync();
-    return merge(parts);
-  }
-
-  close() {
-    this.socket.close();
-  }
-}
-
-function merge(parts: SyncMessage[]) {
-  const last = parts[parts.length - 1];
-  return {
-    ...last,
-    schema: parts.find((part) => part.schema)?.schema,
-    records: parts.flatMap((part) => part.records ?? []),
-    links: parts.flatMap((part) => part.links ?? []),
-    views: parts.flatMap((part) => part.views ?? []),
-    deleted: parts.find((part) => part.deleted)?.deleted,
-    reset: parts[0].reset,
-  };
-}
+import { merge, TestSocket } from "./sockets";
 
 const transact = (clientId: string, id: number, operations: unknown[]) => ({
   t: "push" as const,

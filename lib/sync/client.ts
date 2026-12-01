@@ -62,9 +62,19 @@ export interface SyncStorage {
   close(): void;
 }
 
+/**
+ * Supplies the token for each connection. `refresh` is set when the server
+ * closed the socket because the last token expired. Returning null means
+ * the person is signed out.
+ */
+export type SyncTokenProvider = (options: {
+  refresh: boolean;
+}) => Promise<string | null>;
+
 export type SyncClientOptions = {
   url: string;
-  token: string;
+  /** A session token, or a provider for short-lived (OAuth) tokens. */
+  token: string | SyncTokenProvider;
   storage: SyncStorage;
   /** A mutation the browser applied was rejected by the server. */
   onRejected?: (message: string) => void;
@@ -81,6 +91,10 @@ type Pending = {
   settle: (outcome: MutationOutcome) => void;
   rejection?: string;
 };
+
+/** Close codes from the server (workers/api/src/workspace/workspace.ts). */
+const ACCOUNT_DELETED = 4404;
+const TOKEN_EXPIRED = 4401;
 
 const PUSH_BATCH = 100;
 const PING_MS = 25_000;
@@ -106,6 +120,8 @@ export class SyncClient {
   private socket?: WebSocket;
   private closed = false;
   private failures = 0;
+  /** The last socket closed because its token expired. */
+  private refreshToken = false;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private pingTimer?: ReturnType<typeof setInterval>;
   private pongTimer?: ReturnType<typeof setTimeout>;
@@ -302,15 +318,44 @@ export class SyncClient {
   // Connection
   // -------------------------------------------------------------------------
 
-  private connect() {
+  private signedOut() {
+    this.closed = true;
+    this.publish({ status: "offline" });
+    this.options.onUnauthorized?.();
+  }
+
+  private retry() {
+    this.publish({ status: "offline" });
+    this.failures += 1;
+    const delay = Math.min(
+      MAX_BACKOFF_MS,
+      500 * 2 ** Math.min(this.failures, 6),
+    );
+    this.reconnectTimer = setTimeout(() => void this.connect(), delay);
+  }
+
+  private async connect() {
     if (this.closed) return;
     const Socket = this.options.WebSocket ?? WebSocket;
     this.publish({ status: "connecting" });
+    let token: string | null;
+    const refresh = this.refreshToken;
+    this.refreshToken = false;
+    try {
+      token =
+        typeof this.options.token === "string"
+          ? this.options.token
+          : await this.options.token({ refresh });
+    } catch {
+      // Couldn't reach the server to refresh it; try again later.
+      if (!this.closed) this.retry();
+      return;
+    }
+    if (this.closed) return;
+    if (!token) return this.signedOut();
     let opened = false;
-    const socket = new Socket(this.options.url, [
-      SYNC_PROTOCOL,
-      this.options.token,
-    ]);
+    let received = false;
+    const socket = new Socket(this.options.url, [SYNC_PROTOCOL, token]);
     this.socket = socket;
     socket.addEventListener("open", () => {
       opened = true;
@@ -330,6 +375,7 @@ export class SyncClient {
       this.startHeartbeat();
     });
     socket.addEventListener("message", (event) => {
+      received = true;
       this.receive(String(event.data));
     });
     socket.addEventListener("close", (event) => {
@@ -337,27 +383,27 @@ export class SyncClient {
       this.socket = undefined;
       this.stopHeartbeat();
       if (this.closed) return;
-      if (event.code === 4404 || event.code === 4401) {
-        this.closed = true;
+      if (event.code === ACCOUNT_DELETED) return this.signedOut();
+      if (event.code === TOKEN_EXPIRED) {
+        // A provider can get a new token; a fixed one is simply no good,
+        // and neither is a just-refreshed one the server refused outright.
+        if (typeof this.options.token === "string" || (refresh && !received)) {
+          return this.signedOut();
+        }
+        this.refreshToken = true;
         this.publish({ status: "offline" });
-        this.options.onUnauthorized?.();
+        void this.connect();
         return;
       }
-      this.publish({ status: "offline" });
-      this.failures += 1;
-      if (!opened && this.failures % 3 === 0) {
+      if (!opened && (this.failures + 1) % 3 === 0) {
         void this.options.checkSession?.().then((valid) => {
-          if (!valid) {
-            this.closed = true;
-            this.options.onUnauthorized?.();
+          if (!valid && !this.closed) {
+            clearTimeout(this.reconnectTimer);
+            this.signedOut();
           }
         });
       }
-      const delay = Math.min(
-        MAX_BACKOFF_MS,
-        500 * 2 ** Math.min(this.failures, 6),
-      );
-      this.reconnectTimer = setTimeout(() => this.connect(), delay);
+      this.retry();
     });
   }
 

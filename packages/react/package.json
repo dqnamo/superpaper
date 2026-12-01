@@ -1,0 +1,39 @@
+{
+  "name": "@superpaper/react",
+  "version": "0.1.0",
+  "description": "Build local-first apps on a person's Superpaper workspace: instant live queries, optimistic writes, offline support.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^30.0.1",
+    "react": "19.2.8",
+    "tsdown": "^0.23.7",
+    "typescript": "^5",
+    "vitest": "^4.1.10"
+  }
+}

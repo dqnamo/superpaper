@@ -99,12 +99,43 @@ export type WorkspaceSnapshot = {
   }[];
 };
 
+/**
+ * What a socket may do, as the Worker determined from its token (see
+ * `syncAccess` in ../index.ts). Superpaper's own app gets `{}`.
+ */
+export type SyncSocketAccess = {
+  /** The token lacks `data:write`: every mutation is rejected. */
+  readOnly?: true;
+  /** When the token stops working (ms since the epoch). */
+  expiresAt?: number;
+};
+
+/** The header the Worker passes SyncSocketAccess in, as JSON. */
+export const SYNC_ACCESS_HEADER = "x-superpaper-sync-access";
+
+/** Closing a socket whose token has expired; the client gets a new one. */
+const TOKEN_EXPIRED = 4401;
+
 /** What a sync socket remembers across hibernation. */
-type SocketState = {
+type SocketState = SyncSocketAccess & {
   /** The version this socket has been sent; -1 before its hello. */
   version: number;
   clientIds: string[];
 };
+
+function parseAccess(value: string | null): SyncSocketAccess {
+  const parsed = JSON.parse(value ?? "{}") as SyncSocketAccess;
+  return {
+    ...(parsed.readOnly ? { readOnly: true } : {}),
+    ...(Number.isFinite(parsed.expiresAt)
+      ? { expiresAt: parsed.expiresAt }
+      : {}),
+  };
+}
+
+function isExpired(state: SocketState | null) {
+  return state?.expiresAt !== undefined && state.expiresAt <= Date.now();
+}
 
 /** Rows per sync message when a snapshot is split up. */
 const ROWS_PER_MESSAGE = 2000;
@@ -632,7 +663,11 @@ export class Workspace extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    const state: SocketState = { version: -1, clientIds: [] };
+    const state: SocketState = {
+      ...parseAccess(request.headers.get(SYNC_ACCESS_HEADER)),
+      version: -1,
+      clientIds: [],
+    };
     server.serializeAttachment(state);
     return new Response(null, {
       status: 101,
@@ -654,6 +689,11 @@ export class Workspace extends DurableObject<Env> {
       socket.close(4404, "Account deleted");
       return;
     }
+    const state = socket.deserializeAttachment() as SocketState;
+    if (isExpired(state)) {
+      socket.close(TOKEN_EXPIRED, "Token expired");
+      return;
+    }
     switch (message.t) {
       case "hello": {
         const clientIds = Array.isArray(message.clientIds)
@@ -664,11 +704,10 @@ export class Workspace extends DurableObject<Env> {
         const since = Number.isSafeInteger(message.version)
           ? message.version
           : 0;
-        this.sendSync(socket, { version: since, clientIds });
+        this.sendSync(socket, { ...state, version: since, clientIds });
         return;
       }
       case "push": {
-        const state = socket.deserializeAttachment() as SocketState;
         if (state.version < 0) {
           return this.send(socket, { t: "error", message: "Say hello first." });
         }
@@ -676,7 +715,7 @@ export class Workspace extends DurableObject<Env> {
           ? message.mutations.slice(0, MAX_MUTATIONS_PER_PUSH)
           : [];
         for (const mutation of mutations) {
-          await this.processMutation(socket, mutation);
+          await this.processMutation(socket, mutation, state);
         }
         this.broadcast();
         return;
@@ -736,7 +775,11 @@ export class Workspace extends DurableObject<Env> {
    * rejected mutation still counts as processed, so the browser drops it
    * (undoing its optimistic effect) and moves on to the next.
    */
-  private async processMutation(socket: WebSocket, mutation: Mutation) {
+  private async processMutation(
+    socket: WebSocket,
+    mutation: Mutation,
+    access: SyncSocketAccess,
+  ) {
     const valid =
       mutation &&
       typeof mutation.clientId === "string" &&
@@ -752,6 +795,12 @@ export class Workspace extends DurableObject<Env> {
       mutation.id <=
       this.lastMutationIds([mutation.clientId])[mutation.clientId];
     try {
+      if (access.readOnly) {
+        throw new HttpError(
+          403,
+          "This app can read your workspace but not change it.",
+        );
+      }
       if (!isMutationName(mutation.name)) {
         throw new HttpError(400, `Unknown mutation: ${String(mutation.name)}`);
       }
@@ -831,6 +880,14 @@ export class Workspace extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets()) {
       const state = socket.deserializeAttachment() as SocketState | null;
       if (!state || state.version < 0 || state.version === version) continue;
+      if (isExpired(state)) {
+        try {
+          socket.close(TOKEN_EXPIRED, "Token expired");
+        } catch {
+          // Already closing.
+        }
+        continue;
+      }
       this.sendSync(socket, state, cache);
     }
   }

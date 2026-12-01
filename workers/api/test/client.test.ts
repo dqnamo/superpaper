@@ -1,72 +1,8 @@
-import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { SyncClient, type SyncStorage } from "@/lib/sync/client";
 import { memoryStorage } from "@/lib/sync/memory-storage";
 import { api, NOW, ORIGIN, signIn } from "./helpers";
-
-/**
- * A browser-shaped WebSocket that connects to this Worker in-process, so the
- * real SyncClient talks to the real Workspace object.
- */
-function socketClass(options: { offline?: () => boolean } = {}) {
-  return class TestWebSocket extends EventTarget {
-    readyState = 0;
-    private socket?: WebSocket;
-
-    constructor(url: string, protocols: string[]) {
-      super();
-      void this.start(url, protocols);
-    }
-
-    private async start(url: string, protocols: string[]) {
-      // Like a browser, report nothing until the caller has its listeners.
-      await Promise.resolve();
-      if (options.offline?.()) {
-        this.readyState = 3;
-        this.dispatchEvent(Object.assign(new Event("close"), { code: 1006 }));
-        return;
-      }
-      const response = await exports.default.fetch(
-        new Request(url.replace("wss://", "https://"), {
-          headers: {
-            upgrade: "websocket",
-            "sec-websocket-protocol": protocols.join(", "),
-          },
-        }),
-      );
-      const socket = response.webSocket;
-      if (!socket) {
-        this.readyState = 3;
-        this.dispatchEvent(Object.assign(new Event("close"), { code: 1006 }));
-        return;
-      }
-      socket.accept();
-      this.socket = socket;
-      socket.addEventListener("message", (event) => {
-        this.dispatchEvent(
-          Object.assign(new Event("message"), { data: event.data }),
-        );
-      });
-      socket.addEventListener("close", (event) => {
-        this.readyState = 3;
-        this.dispatchEvent(
-          Object.assign(new Event("close"), { code: event.code }),
-        );
-      });
-      this.readyState = 1;
-      this.dispatchEvent(new Event("open"));
-    }
-
-    send(data: string) {
-      this.socket?.send(data);
-    }
-
-    close(code?: number, reason?: string) {
-      this.readyState = 3;
-      this.socket?.close(code, reason);
-    }
-  } as unknown as typeof WebSocket;
-}
+import { socketClass } from "./sockets";
 
 function client(
   token: string,

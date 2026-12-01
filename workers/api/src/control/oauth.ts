@@ -56,10 +56,30 @@ function mcpResource(env: Env) {
   return `${env.APP_ORIGIN}/mcp`;
 }
 
+/**
+ * The sync socket, for apps built with the Superpaper SDK. Its tokens are
+ * bound to it, so a token an app got for live sync can't be replayed at MCP
+ * and an MCP client's token can't open a sync socket.
+ */
+export function syncResource(env: Env) {
+  return `${env.APP_ORIGIN}/sync`;
+}
+
+/** The resource a request asks for; MCP when it doesn't say. */
 function expectedResource(env: Env, resource?: string | null): string {
   const value = resource ?? mcpResource(env);
-  if (value !== mcpResource(env)) throw new HttpError(400, "invalid_target");
+  if (value !== mcpResource(env) && value !== syncResource(env))
+    throw new HttpError(400, "invalid_target");
   return value;
+}
+
+/**
+ * A stable id for this person as seen by one client, so an app can keep one
+ * person's offline copy apart from another's without learning the account
+ * id, and two apps can't match up their users by it.
+ */
+function pairwiseUserId(env: Env, userId: string, clientId: string) {
+  return hashToken(`pairwise:${clientId}:${userId}`, env.OAUTH_TOKEN_PEPPER);
 }
 
 export async function registerOAuthClient(env: Env, input: unknown) {
@@ -271,6 +291,7 @@ async function issueTokens(
     expires_in: ACCESS_TTL / 1000,
     refresh_token: refreshToken,
     scope: fields.scopes.join(" "),
+    user_id: pairwiseUserId(env, fields.userId, fields.clientId),
   };
 }
 
@@ -322,7 +343,7 @@ export async function exchangeAuthorizationCode(
   if (code.client_id !== input.clientId || code.redirect_uri !== redirectUri)
     throw new HttpError(400, "invalid_grant");
   if (
-    code.resource !== expectedResource(env, input.resource) ||
+    code.resource !== expectedResource(env, input.resource ?? code.resource) ||
     !verifyPkce(input.codeVerifier, code.code_challenge)
   )
     throw new HttpError(400, "invalid_grant");
@@ -395,7 +416,10 @@ export async function rotateRefreshToken(
     await revokeFamily(env, refresh.family_id, now).run();
     throw new HttpError(400, "invalid_grant");
   }
-  if (refresh.resource !== expectedResource(env, input.resource))
+  if (
+    refresh.resource !==
+    expectedResource(env, input.resource ?? refresh.resource)
+  )
     throw new HttpError(400, "invalid_target");
   const granted = storedScopes(refresh.scopes);
   let requested: OAuthScope[];
@@ -505,5 +529,53 @@ export async function verifyMcpAccessToken(
     expiresAt: Math.floor(access.expires_at / 1000),
     resource: new URL(access.resource),
     extra: { userId: access.user_id },
+  };
+}
+
+export type SyncAccess = {
+  userId: string;
+  scopes: OAuthScope[];
+  /** Milliseconds since the epoch. */
+  expiresAt: number;
+};
+
+/**
+ * Resolves an OAuth access token issued for the sync socket. Returns
+ * undefined for anything else: an unknown, expired or revoked token, or one
+ * bound to MCP.
+ */
+export async function verifySyncAccessToken(
+  env: Env,
+  token: string,
+): Promise<SyncAccess | undefined> {
+  const access = await env.DB.prepare(
+    `select user_id, scopes, resource, expires_at, revoked_at
+     from oauth_access_tokens where token_hash = ? limit 1`,
+  )
+    .bind(tokenHash(env, token))
+    .first<{
+      user_id: string;
+      scopes: string;
+      resource: string;
+      expires_at: number;
+      revoked_at: number | null;
+    }>();
+  if (
+    !access ||
+    !isAccessTokenActive(
+      {
+        revokedAt: access.revoked_at,
+        expiresAt: access.expires_at,
+        resource: access.resource,
+      },
+      syncResource(env),
+    )
+  ) {
+    return undefined;
+  }
+  return {
+    userId: access.user_id,
+    scopes: storedScopes(access.scopes),
+    expiresAt: access.expires_at,
   };
 }
