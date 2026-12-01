@@ -2,7 +2,7 @@
   "name": "@dqnamo/superpaper-react",
   "version": "0.1.0",
   "description": "Build local-first apps on a person's Superpaper workspace: instant live queries, optimistic writes, offline support.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
