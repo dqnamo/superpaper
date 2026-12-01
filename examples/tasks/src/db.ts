@@ -1,4 +1,4 @@
-import { init } from "@superpaper/react";
+import { init } from "@dqnamo/superpaper-react";
 
 /** One connection to the person's Superpaper workspace, for the whole app. */
 export const db = init({

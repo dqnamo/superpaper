@@ -1,5 +1,5 @@
 {
-  "name": "@superpaper/react",
+  "name": "@dqnamo/superpaper-react",
   "version": "0.1.0",
   "description": "Build local-first apps on a person's Superpaper workspace: instant live queries, optimistic writes, offline support.",
   "license": "UNLICENSED",
@@ -19,7 +19,8 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm build && pnpm test"
   },
   "dependencies": {
     "zod": "^4.4.3"
@@ -35,5 +36,8 @@
     "tsdown": "^0.23.7",
     "typescript": "^5",
     "vitest": "^4.1.10"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

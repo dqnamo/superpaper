@@ -32,7 +32,7 @@ The same SuperQL evaluator (`lib/data/engine.ts`) and write logic (`lib/data/tra
 
 ## Building apps on Superpaper
 
-[`@superpaper/react`](packages/react) lets other apps work with a person's
+[`@dqnamo/superpaper-react`](packages/react) lets other apps work with a person's
 workspace. People sign in with their Superpaper account through OAuth, and the
 app gets the same sync engine and query evaluator as the web app: instant
 queries over a local copy, optimistic writes, live updates, and offline

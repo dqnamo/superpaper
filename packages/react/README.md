@@ -1,4 +1,4 @@
-# @superpaper/react
+# @dqnamo/superpaper-react
 
 Build apps on a person's Superpaper workspace. People sign in with their
 Superpaper account, and your app reads and writes their records.
@@ -15,7 +15,7 @@ Superpaper account, and your app reads and writes their records.
 It's the same sync engine and query evaluator the Superpaper web app runs.
 
 ```tsx
-import { init } from "@superpaper/react";
+import { init } from "@dqnamo/superpaper-react";
 
 const db = init({ appName: "Tasks" });
 

@@ -9,7 +9,7 @@ import {
 } from "./client";
 
 /**
- * `@superpaper/react`: build apps on a person's Superpaper workspace.
+ * `@dqnamo/superpaper-react`: build apps on a person's Superpaper workspace.
  *
  *   const db = init({ appName: "My app" });
  *   const { user } = db.useAuth();

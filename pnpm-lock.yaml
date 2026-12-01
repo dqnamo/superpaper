@@ -102,7 +102,7 @@ importers:
 
   examples/tasks:
     dependencies:
-      '@superpaper/react':
+      '@dqnamo/superpaper-react':
         specifier: workspace:*
         version: link:../../packages/react
       react:
