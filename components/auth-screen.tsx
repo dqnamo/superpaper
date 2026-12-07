@@ -5,8 +5,8 @@ import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { CloudflareLogo, GitHubLogo } from "./brand-icons";
 import { LandingPreview } from "./landing-preview";
 import { Logo } from "./logo";
-import { Button } from "./ui/button";
 import { Field } from "./ui/field";
+import { pill } from "./ui/pill";
 
 export type AuthActions = {
   sendMagicCode: (input: { email: string }) => Promise<unknown>;
@@ -31,15 +31,7 @@ function PillLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className={cn(
-        // A white button: a top highlight and a faint bottom edge inside, a
-        // soft lift outside, and it presses in when clicked.
-        "inline-flex h-9 items-center justify-center gap-2 rounded-full border border-grayscale-5 bg-linear-to-b from-white to-grayscale-2 px-4 text-sm font-medium text-grayscale-12 outline-none",
-        "shadow-[inset_0_1px_0_rgb(255_255_255),inset_0_-1px_0_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.06),0_3px_8px_-3px_rgb(0_0_0/0.1)]",
-        "transition-[background-color,box-shadow,transform] duration-150 ease-out hover:to-grayscale-1 focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 active:scale-[0.97] active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.08)] motion-reduce:transform-none",
-        "dark:border-grayscale-6 dark:from-grayscale-4 dark:to-grayscale-3 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_1px_2px_rgb(0_0_0/0.3)]",
-        className,
-      )}
+      className={cn(pill.light, "h-9 px-4", className)}
     >
       {children}
     </a>
@@ -181,18 +173,19 @@ export function AuthScreen({
             className="mb-10 gap-2.5 text-base lg:hidden"
             markClassName="h-7"
           />
-          <h2 className="text-2xl font-semibold tracking-tight">
+          <h2 className="text-xl font-medium tracking-[-0.01em]">
             {sent ? "Check your inbox" : "Welcome back"}
           </h2>
-          <p className="mt-2 text-sm text-grayscale-10">
+          <p className="mt-1.5 text-sm text-grayscale-11">
             {sent
               ? `Enter the code sent to ${email}.`
               : "Sign in with a one-time email code."}
           </p>
-          <div className="mt-7 flex flex-col gap-4">
+          <div className="mt-6 flex flex-col gap-4">
             <Field.Root>
               <Field.Label>Email</Field.Label>
               <Field.Control
+                className={pill.input}
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -206,6 +199,7 @@ export function AuthScreen({
               <Field.Root>
                 <Field.Label>Six-digit code</Field.Label>
                 <Field.Control
+                  className={pill.input}
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
                   required
@@ -219,18 +213,18 @@ export function AuthScreen({
             {error && (
               <p
                 role="alert"
-                className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-10"
+                className="rounded-2xl bg-red-3 px-4 py-2.5 text-sm text-red-11"
               >
                 {error}
               </p>
             )}
-            <Button
+            <button
               type="submit"
               disabled={busy || !email || (sent && !code)}
-              className="w-full"
+              className={cn(pill.dark, "mt-1 h-10 w-full cursor-pointer")}
             >
               {busy ? "Working…" : sent ? "Sign in" : "Send magic code"}
-            </Button>
+            </button>
             {sent && (
               <button
                 type="button"
