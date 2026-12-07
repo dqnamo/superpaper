@@ -1,8 +1,8 @@
-import { CloudIcon, GithubLogoIcon } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import { auth as defaultAuth } from "@/lib/auth/client";
 import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
+import { CloudflareLogo, GitHubLogo } from "./brand-icons";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -53,11 +53,11 @@ function ProjectLinks({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <PillLink href={DEPLOY_URL}>
-        <CloudIcon size={16} weight="fill" className="text-[#F38020]" />
+        <CloudflareLogo className="size-5" />
         Deploy to Cloudflare
       </PillLink>
       <PillLink href={REPO_URL}>
-        <GithubLogoIcon size={16} weight="fill" />
+        <GitHubLogo className="size-4" />
         GitHub
       </PillLink>
     </div>
