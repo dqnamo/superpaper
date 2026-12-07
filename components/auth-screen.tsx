@@ -1,8 +1,8 @@
-import { CloudIcon } from "@phosphor-icons/react";
+import { CloudIcon, GithubLogoIcon } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import { auth as defaultAuth } from "@/lib/auth/client";
-import { DEPLOY_URL } from "@/lib/deploy/button";
+import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -15,11 +15,19 @@ export type AuthActions = {
   }) => Promise<unknown>;
 };
 
-/** Opens Cloudflare's flow that deploys a copy of Superpaper to the visitor's account. */
-function DeployButton({ className }: { className?: string }) {
+/** A white pill link that opens in a new tab. */
+function PillLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <a
-      href={DEPLOY_URL}
+      href={href}
       target="_blank"
       rel="noreferrer"
       className={cn(
@@ -32,9 +40,27 @@ function DeployButton({ className }: { className?: string }) {
         className,
       )}
     >
-      <CloudIcon size={16} weight="fill" className="text-[#F38020]" />
-      Deploy to Cloudflare
+      {children}
     </a>
+  );
+}
+
+/**
+ * Deploy to Cloudflare (a copy of Superpaper on the visitor's own account)
+ * and the source on GitHub.
+ */
+function ProjectLinks({ className }: { className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      <PillLink href={DEPLOY_URL}>
+        <CloudIcon size={16} weight="fill" className="text-[#F38020]" />
+        Deploy to Cloudflare
+      </PillLink>
+      <PillLink href={REPO_URL}>
+        <GithubLogoIcon size={16} weight="fill" />
+        GitHub
+      </PillLink>
+    </div>
   );
 }
 
@@ -131,12 +157,12 @@ export function AuthScreen({
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
       <section className="hidden border-r border-grayscale-4 p-12 lg:flex lg:flex-col">
         <Logo className="gap-2.5 text-base" markClassName="h-7" />
-        <div className="my-auto flex flex-col items-start gap-4">
+        <div className="my-auto flex flex-col items-start gap-4 pb-24">
           <h1 className="max-w-md text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
             A portable and flexible database that you can connect to all your
             agents.
           </h1>
-          <DeployButton />
+          <ProjectLinks />
         </div>
       </section>
       <section className="grid place-items-center p-6">
@@ -210,7 +236,7 @@ export function AuthScreen({
             )}
           </div>
           <div className="mt-12 border-t border-grayscale-4 pt-6 lg:hidden">
-            <DeployButton />
+            <ProjectLinks />
           </div>
         </form>
       </section>
