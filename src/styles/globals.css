@@ -3,16 +3,16 @@
 
 /* Self-hosted variable fonts (@fontsource-variable, imported in src/main.tsx). */
 :root {
-  --font-inter: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-jetbrains-mono:
-    "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-geist: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-geist-mono:
+    "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
 }
 
 @theme inline {
   --color-background: var(--grayscale-1);
   --color-foreground: var(--grayscale-12);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-jetbrains-mono);
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
   --color-grayscale-0: var(--grayscale-0);
   --color-grayscale-1: var(--grayscale-1);
   --color-grayscale-2: var(--grayscale-2);
@@ -65,11 +65,14 @@ body {
   color: var(--grayscale-12);
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
+/* In the base layer, so utilities like text-sm on a button still apply. */
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 }
 
 ::selection {
