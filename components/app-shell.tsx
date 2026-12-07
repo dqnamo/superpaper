@@ -2,6 +2,7 @@
 
 import {
   BracketsCurlyIcon,
+  ClockCounterClockwiseIcon,
   DatabaseIcon,
   ListIcon,
   PlugsConnectedIcon,
@@ -98,7 +99,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? "schema"
       : pathname === "/settings"
         ? "settings"
-        : "Superpaper");
+        : pathname === "/history"
+          ? "history"
+          : "Superpaper");
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -178,6 +181,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </nav>
       <div className="border-t border-grayscale-4 p-2">
+        <NavLink
+          href="/history"
+          active={pathname === "/history"}
+          icon={<ClockCounterClockwiseIcon size={16} />}
+          onNavigate={closeDrawer}
+        >
+          History
+        </NavLink>
         <NavLink
           href="/settings"
           active={pathname === "/settings"}

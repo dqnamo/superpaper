@@ -522,7 +522,8 @@ export async function applyOperations(
   return results;
 }
 
-async function checkConstraints(
+/** Unique fields and required links of `touched` records, minus `deleted`. */
+export async function checkConstraints(
   schema: SchemaSpec,
   store: RecordStore,
   touched: Set<string>,

@@ -162,7 +162,9 @@ route("POST", "/api/schema/apply", async (request, env) => {
   const user = await requireDataUser(env, request);
   const body = await readJson(request);
   return json({
-    schema: unwrap(await workspaceOf(env, user.id).applySchema(body.planId)),
+    schema: unwrap(
+      await workspaceOf(env, user.id).applySchema(body.planId, user.context),
+    ),
   });
 });
 
@@ -198,7 +200,11 @@ route("POST", "/api/entities/:entity", async (request, env, params) => {
   const body = await readJson(request);
   return json(
     unwrap(
-      await workspaceOf(env, user.id).createRecord(params.entity, body.data),
+      await workspaceOf(env, user.id).createRecord(
+        params.entity,
+        body.data,
+        user.context,
+      ),
     ),
     { status: 201 },
   );
@@ -213,6 +219,7 @@ route("PATCH", "/api/entities/:entity", async (request, env, params) => {
         params.entity,
         body.id,
         body.data,
+        user.context,
       ),
     ),
   );
@@ -226,7 +233,11 @@ route("DELETE", "/api/entities/:entity", async (request, env, params) => {
   }
   return json(
     unwrap(
-      await workspaceOf(env, user.id).deleteRecord(params.entity, body.id),
+      await workspaceOf(env, user.id).deleteRecord(
+        params.entity,
+        body.id,
+        user.context,
+      ),
     ),
   );
 });
@@ -246,11 +257,57 @@ for (const [method, unlink] of [
           body.label,
           body.targetIds,
           unlink,
+          user.context,
         ),
       ),
     );
   });
 }
+
+// --- History ----------------------------------------------------------------
+
+/** Change history, newest first. Query parameters as MCP's `history`. */
+route("GET", "/api/history", async (request, env) => {
+  const user = await requireDataUser(env, request);
+  const params = new URL(request.url).searchParams;
+  const number = (name: string) =>
+    params.has(name) ? Number(params.get(name)) : undefined;
+  const text = (name: string) => params.get(name) ?? undefined;
+  const flag = (name: string) =>
+    params.has(name) ? params.get(name) === "true" : undefined;
+  const since = text("since");
+  return json(
+    unwrap(
+      await workspaceOf(env, user.id).history({
+        change: number("change"),
+        limit: number("limit"),
+        before: number("before"),
+        since: since && /^\d+$/.test(since) ? Number(since) : since,
+        actor: text("actor"),
+        entity: text("entity"),
+        record: text("record"),
+        deleted: flag("deleted"),
+        details: flag("details"),
+      }),
+    ),
+  );
+});
+
+/**
+ * Undoes changes ({ changes, dryRun?, force?, confirm }), or the latest
+ * deletion of a record ({ record }).
+ */
+route("POST", "/api/history/undo", async (request, env) => {
+  const user = await requireDataUser(env, request);
+  const body = await readJson(request);
+  const workspace = workspaceOf(env, user.id);
+  if (typeof body.record === "string") {
+    return json(
+      unwrap(await workspace.undoDeletion(body.record, user.context)),
+    );
+  }
+  return json(unwrap(await workspace.undo(body, user.context)));
+});
 
 // --- OAuth ------------------------------------------------------------------
 
@@ -479,6 +536,7 @@ async function syncAccess(
     access: {
       ...(app.scopes.includes("data:write") ? {} : { readOnly: true }),
       expiresAt: app.expiresAt,
+      actor: { type: "app", id: app.clientId, name: app.clientName },
     },
   };
 }

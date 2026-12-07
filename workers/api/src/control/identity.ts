@@ -1,5 +1,6 @@
 import { isSuperpaperApiKey } from "@/lib/api-keys/core";
 import { HttpError } from "@/lib/errors";
+import type { ChangeContext } from "@/lib/history/spec";
 import { verifyApiKey } from "./api-keys";
 import { type SessionUser, verifySessionToken } from "./auth";
 import { bearerToken } from "./http";
@@ -23,16 +24,22 @@ export async function requireUser(
 export async function requireDataUser(
   env: Env,
   request: Request,
-): Promise<{ id: string }> {
+): Promise<{ id: string; context: ChangeContext }> {
   const token = bearerToken(request);
   if (isSuperpaperApiKey(token)) {
     const apiKey = await verifyApiKey(env, token);
     if (!apiKey) {
       throw new HttpError(401, "This API key is invalid or has been revoked.");
     }
-    return { id: apiKey.userId };
+    return {
+      id: apiKey.userId,
+      context: {
+        actor: { type: "api_key", id: apiKey.id, name: apiKey.name },
+        via: "api",
+      },
+    };
   }
   const user = await verifySessionToken(env, token);
   if (!user) throw new HttpError(401, "Your session is invalid or expired.");
-  return { id: user.id };
+  return { id: user.id, context: { actor: { type: "user" }, via: "app" } };
 }

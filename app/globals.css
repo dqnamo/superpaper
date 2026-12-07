@@ -76,3 +76,11 @@ select {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The Undo toast after a delete (components/entity-page.tsx). */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}

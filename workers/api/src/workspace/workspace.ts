@@ -6,6 +6,13 @@ import {
   prepareOperations,
 } from "@/lib/data/transaction";
 import { HttpError } from "@/lib/errors";
+import {
+  type Actor,
+  type ChangeContext,
+  type ChangeKind,
+  type UndoResult,
+  undoInputSchema,
+} from "@/lib/history/spec";
 import { schemaFingerprint } from "@/lib/schema/fingerprint";
 import { parseSchemaSpec, type SchemaSpec } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
@@ -19,6 +26,14 @@ import {
 } from "@/lib/sync/protocol";
 import { WORKSPACE_DDL } from "./ddl";
 import { workspaceDigest } from "./digest";
+import {
+  changeThatDeleted,
+  clearHistory,
+  pruneHistory,
+  readHistory,
+  recordChange,
+  undoChanges,
+} from "./history";
 import { applySchemaPlan, createSchemaPlan } from "./schema-plans";
 import {
   createView,
@@ -108,6 +123,8 @@ export type SyncSocketAccess = {
   readOnly?: true;
   /** When the token stops working (ms since the epoch). */
   expiresAt?: number;
+  /** Who the socket's changes are by, in history. The person by default. */
+  actor?: Actor;
 };
 
 /** The header the Worker passes SyncSocketAccess in, as JSON. */
@@ -130,8 +147,29 @@ function parseAccess(value: string | null): SyncSocketAccess {
     ...(Number.isFinite(parsed.expiresAt)
       ? { expiresAt: parsed.expiresAt }
       : {}),
+    ...(parsed.actor?.type === "app" ? { actor: parsed.actor } : {}),
   };
 }
+
+/** Writes made outside any request (imports, maintenance). */
+const SYSTEM: ChangeContext = { actor: { type: "system" }, via: "admin" };
+
+type WriteOptions = {
+  broadcast?: boolean;
+  /** Who is writing, for history. */
+  context?: ChangeContext;
+  kind?: ChangeKind;
+  undoes?: number[];
+  /** Run the write, then roll it back. */
+  dryRun?: boolean;
+};
+
+/** Thrown to roll back a dry run, carrying its result out. */
+class DryRun<T> {
+  constructor(readonly value: T) {}
+}
+
+const PRUNE_EVERY_MS = 3_600_000;
 
 function isExpired(state: SocketState | null) {
   return state?.expiresAt !== undefined && state.expiresAt <= Date.now();
@@ -156,6 +194,7 @@ const MAX_MUTATIONS_PER_PUSH = 100;
 export class Workspace extends DurableObject<Env> {
   private readonly sql: SqlStorage;
   private deleted = false;
+  private prunedAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -212,37 +251,70 @@ export class Workspace extends DurableObject<Env> {
   }
 
   /**
-   * Runs `work` in one transaction stamped with a new workspace version. If
-   * it throws, nothing it did (nor the version bump) is kept.
+   * Runs `work` in one transaction stamped with a new workspace version,
+   * and files what it changed in history as one change. If it throws,
+   * nothing it did (nor the version bump) is kept.
    */
   private async write<T>(
     work: () => T | Promise<T>,
-    options: { broadcast?: boolean } = {},
+    options: WriteOptions = {},
   ): Promise<T> {
+    return (await this.writeChange(work, options)).value;
+  }
+
+  /** `write`, also returning the change it made (null if none). */
+  private async writeChange<T>(
+    work: (version: number) => T | Promise<T>,
+    options: WriteOptions = {},
+  ): Promise<{ value: T; change: number | null }> {
     this.assertLive();
-    const result = await this.ctx.storage.transaction(async () => {
-      this.sql.exec("update sync_meta set version = version + 1");
-      return work();
-    });
+    let result: { value: T; change: number | null };
+    try {
+      result = await this.ctx.storage.transaction(async () => {
+        this.sql.exec("update sync_meta set version = version + 1");
+        const value = await work(this.version().version);
+        const change = recordChange(
+          this.sql,
+          options.context ?? SYSTEM,
+          options.kind ?? "data",
+          { undoes: options.undoes },
+        );
+        if (options.dryRun) throw new DryRun({ value, change: null });
+        return { value, change };
+      });
+    } catch (error) {
+      if (error instanceof DryRun) return error.value as typeof result;
+      throw error;
+    }
+    if (Date.now() - this.prunedAt > PRUNE_EVERY_MS) {
+      this.prunedAt = Date.now();
+      pruneHistory(this.sql);
+    }
     if (options.broadcast !== false) this.broadcast();
     return result;
   }
 
-  private applyRecordOperations(operations: TransactionOperation[]) {
-    return this.write(() => {
-      const schema = this.liveSchema();
-      let prepared: ReturnType<typeof prepareOperations>;
-      try {
-        prepared = prepareOperations(schema, operations);
-      } catch (error) {
-        badRequest(error, "Invalid operation.");
-      }
-      return applyOperations(
-        schema,
-        sqliteRecordStore(this.sql),
-        prepared.operations,
-      );
-    });
+  private applyRecordOperations(
+    operations: TransactionOperation[],
+    context: ChangeContext,
+  ) {
+    return this.write(
+      () => {
+        const schema = this.liveSchema();
+        let prepared: ReturnType<typeof prepareOperations>;
+        try {
+          prepared = prepareOperations(schema, operations);
+        } catch (error) {
+          badRequest(error, "Invalid operation.");
+        }
+        return applyOperations(
+          schema,
+          sqliteRecordStore(this.sql),
+          prepared.operations,
+        );
+      },
+      { context },
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -259,16 +331,22 @@ export class Workspace extends DurableObject<Env> {
     );
   }
 
-  async applySchema(planId: unknown): Promise<Outcome<SchemaSpec>> {
+  async applySchema(
+    planId: unknown,
+    context: ChangeContext = SYSTEM,
+  ): Promise<Outcome<SchemaSpec>> {
     return outcome(() => {
       if (typeof planId !== "string") {
         throw new HttpError(400, "planId is required.");
       }
-      return this.write(() => {
-        const proposed = applySchemaPlan(this.sql, this.liveSchema(), planId);
-        this.writeSchema(proposed);
-        return proposed;
-      });
+      return this.write(
+        () => {
+          const proposed = applySchemaPlan(this.sql, this.liveSchema(), planId);
+          this.writeSchema(proposed);
+          return proposed;
+        },
+        { context, kind: "schema" },
+      );
     });
   }
 
@@ -281,7 +359,7 @@ export class Workspace extends DurableObject<Env> {
   }
 
   /** MCP `transact`: validated operations, with refs, dry runs and confirm. */
-  async transact(input: unknown) {
+  async transact(input: unknown, context: ChangeContext = SYSTEM) {
     return outcome(async () => {
       const schema = this.liveSchema();
       let prepared: ReturnType<typeof prepareDataTransaction>;
@@ -299,14 +377,16 @@ export class Workspace extends DurableObject<Env> {
       if (prepared.dryRun) {
         return { committed: false, dryRun: true, refs: prepared.refs, results };
       }
-      await this.write(() =>
-        applyOperations(
-          this.liveSchema(),
-          sqliteRecordStore(this.sql),
-          prepared.operations,
-        ),
+      const { change } = await this.writeChange(
+        () =>
+          applyOperations(
+            this.liveSchema(),
+            sqliteRecordStore(this.sql),
+            prepared.operations,
+          ),
+        { context },
       );
-      return { committed: true, refs: prepared.refs, results };
+      return { committed: true, change, refs: prepared.refs, results };
     });
   }
 
@@ -320,19 +400,28 @@ export class Workspace extends DurableObject<Env> {
     );
   }
 
-  async createRecord(entity: string, data: unknown) {
+  async createRecord(
+    entity: string,
+    data: unknown,
+    context: ChangeContext = SYSTEM,
+  ) {
     return outcome(async () => {
       const { id, operation } = restOperations.create(
         this.liveSchema(),
         entity,
         data,
       );
-      await this.applyRecordOperations([operation]);
+      await this.applyRecordOperations([operation], context);
       return { id };
     });
   }
 
-  async updateRecord(entity: string, id: string, data: unknown) {
+  async updateRecord(
+    entity: string,
+    id: string,
+    data: unknown,
+    context: ChangeContext = SYSTEM,
+  ) {
     return outcome(async () => {
       const { operation } = restOperations.update(
         this.liveSchema(),
@@ -340,19 +429,23 @@ export class Workspace extends DurableObject<Env> {
         id,
         data,
       );
-      await this.applyRecordOperations([operation]);
+      await this.applyRecordOperations([operation], context);
       return { id };
     });
   }
 
-  async deleteRecord(entity: string, id: string) {
+  async deleteRecord(
+    entity: string,
+    id: string,
+    context: ChangeContext = SYSTEM,
+  ) {
     return outcome(async () => {
       const { operation } = restOperations.delete(
         this.liveSchema(),
         entity,
         id,
       );
-      await this.applyRecordOperations([operation]);
+      await this.applyRecordOperations([operation], context);
       return { id, deleted: true as const };
     });
   }
@@ -363,6 +456,7 @@ export class Workspace extends DurableObject<Env> {
     label: string,
     targetIds: string | string[],
     unlink: boolean,
+    context: ChangeContext = SYSTEM,
   ) {
     return outcome(async () => {
       const { operation } = restOperations.link(
@@ -373,7 +467,7 @@ export class Workspace extends DurableObject<Env> {
         targetIds,
         unlink,
       );
-      await this.applyRecordOperations([operation]);
+      await this.applyRecordOperations([operation], context);
       return { id };
     });
   }
@@ -403,20 +497,100 @@ export class Workspace extends DurableObject<Env> {
     return outcome(() => runView(this.sql, this.liveSchema(), slug, options));
   }
 
-  async createView(input: unknown) {
+  async createView(input: unknown, context: ChangeContext = SYSTEM) {
     return outcome(() =>
-      this.write(() => createView(this.sql, this.liveSchema(), input)),
+      this.write(() => createView(this.sql, this.liveSchema(), input), {
+        context,
+      }),
     );
   }
 
-  async updateView(slug: string, patch: unknown) {
+  async updateView(
+    slug: string,
+    patch: unknown,
+    context: ChangeContext = SYSTEM,
+  ) {
     return outcome(() =>
-      this.write(() => updateView(this.sql, this.liveSchema(), slug, patch)),
+      this.write(() => updateView(this.sql, this.liveSchema(), slug, patch), {
+        context,
+      }),
     );
   }
 
-  async deleteView(slug: string) {
-    return outcome(() => this.write(() => deleteView(this.sql, slug)));
+  async deleteView(slug: string, context: ChangeContext = SYSTEM) {
+    return outcome(() =>
+      this.write(() => deleteView(this.sql, slug), { context }),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // History and undo
+  // -------------------------------------------------------------------------
+
+  /** A page of change history, newest first (see lib/history/spec.ts). */
+  async history(query: unknown) {
+    return outcome(() => {
+      this.assertLive();
+      return readHistory(this.sql, query);
+    });
+  }
+
+  /** Undoes changes, as a new change. MCP `undo` and the app's History. */
+  async undo(
+    input: unknown,
+    context: ChangeContext = SYSTEM,
+  ): Promise<Outcome<UndoResult>> {
+    return outcome(() => {
+      const parsed = undoInputSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new HttpError(
+          400,
+          parsed.error.issues[0]?.message ?? "Invalid undo.",
+        );
+      }
+      const { changes, dryRun, force, confirm } = parsed.data;
+      if (!dryRun && !confirm) {
+        throw new HttpError(400, "Undo requires confirm: true.");
+      }
+      return this.runUndo(changes, { dryRun, force }, context);
+    });
+  }
+
+  /** Undoes the latest deletion of a record (the app's "Undo" toast). */
+  async undoDeletion(
+    recordId: string,
+    context: ChangeContext = SYSTEM,
+  ): Promise<Outcome<UndoResult>> {
+    return outcome(() => {
+      this.assertLive();
+      return this.runUndo([changeThatDeleted(this.sql, recordId)], {}, context);
+    });
+  }
+
+  private async runUndo(
+    changes: number[],
+    options: { dryRun?: boolean; force?: boolean },
+    context: ChangeContext,
+  ): Promise<UndoResult> {
+    const { value, change } = await this.writeChange(
+      (version) =>
+        undoChanges(this.sql, this.liveSchema(), changes, {
+          force: options.force,
+          undoVersion: version,
+        }),
+      {
+        context,
+        kind: "undo",
+        undoes: [...new Set(changes)].sort((a, b) => b - a),
+        dryRun: options.dryRun,
+      },
+    );
+    return {
+      committed: !options.dryRun,
+      ...(options.dryRun ? { dryRun: true as const } : {}),
+      change,
+      ...value,
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -454,6 +628,8 @@ export class Workspace extends DurableObject<Env> {
       }
       await this.write(() => {
         this.replaceWith(schema, snapshot);
+        // Earlier history describes rows that are gone.
+        clearHistory(this.sql);
         this.sql.exec("update sync_meta set imported_version = version");
       });
       return this.summary();
@@ -814,7 +990,10 @@ export class Workspace extends DurableObject<Env> {
           );
           this.setLastMutationId(mutation.clientId, mutation.id);
         },
-        { broadcast: false },
+        {
+          broadcast: false,
+          context: { actor: access.actor ?? { type: "user" }, via: "app" },
+        },
       );
     } catch (error) {
       if (!(error instanceof HttpError)) console.error(error);

@@ -13,6 +13,21 @@
  * (e.g. `pragma_table_info`) rather than editing a `create table` here,
  * which existing objects would never see.
  */
+/**
+ * Each kind of row as JSON, for the change history. The triggers and
+ * undo's "has it changed since?" check build it the same way, so equal rows
+ * give equal text. `$` stands for the row (`old`, `new` or a table alias).
+ */
+export const RECORD_JSON =
+  "json_object('entity', $.entity, 'data', json($.data), 'createdAt', $.created_at, 'updatedAt', $.updated_at)";
+export const LINK_JSON =
+  "json_object('link', $.link, 'sourceId', $.source_id, 'targetId', $.target_id, 'createdAt', $.created_at)";
+export const VIEW_JSON =
+  "json_object('slug', $.slug, 'name', $.name, 'description', $.description, 'query', json($.query), 'parameters', json($.parameters), 'createdAt', $.created_at, 'updatedAt', $.updated_at)";
+
+export const rowJson = (template: string, row: string) =>
+  template.replaceAll("$", row);
+
 export const WORKSPACE_DDL = `
   create table if not exists sync_meta (
     id integer primary key check (id = 1),
@@ -115,6 +130,42 @@ export const WORKSPACE_DDL = `
   ${stampTriggers("records", "record", "entity, data")}
   ${stampTriggers("record_links", "link", "link, source_id, target_id")}
   ${stampTriggers("views", "view", "slug, name, description, query, parameters, updated_at")}
+
+  -- Change history (./history.ts). Every write is one change, numbered by
+  -- its workspace version. The triggers below keep, for each row a change
+  -- touched, how it looked before the change (null: it didn't exist) and
+  -- after it (null: it was deleted), so any change can be undone later.
+  create table if not exists changes (
+    version integer primary key,
+    at integer not null,
+    actor_id text not null,
+    actor text not null,
+    via text not null,
+    kind text not null,
+    undoes text,
+    undone_by integer
+  );
+  create index if not exists changes_at_idx on changes (at);
+  create index if not exists changes_actor_idx on changes (actor_id, version);
+
+  create table if not exists change_rows (
+    version integer not null,
+    kind text not null,
+    id text not null,
+    -- Records: their entity. Links: the link's name. Views: their slug.
+    name text not null,
+    before text,
+    after text,
+    primary key (version, kind, id)
+  );
+  create index if not exists change_rows_row_idx
+    on change_rows (kind, id, version);
+  create index if not exists change_rows_name_idx
+    on change_rows (kind, name, version);
+
+  ${historyTriggers("records", "record", "entity", RECORD_JSON, "entity, data, created_at, updated_at")}
+  ${historyTriggers("record_links", "link", "link", LINK_JSON, "link, source_id, target_id, created_at")}
+  ${historyTriggers("views", "view", "slug", VIEW_JSON, "slug, name, description, query, parameters, created_at, updated_at")}
 `;
 
 function stampTriggers(table: string, kind: string, columns: string) {
@@ -134,5 +185,49 @@ function stampTriggers(table: string, kind: string, columns: string) {
   after delete on ${table} begin
     insert or replace into tombstones (kind, id, version)
     values ('${kind}', old.id, (select version from sync_meta));
+  end;`;
+}
+
+/**
+ * Records `table`'s rows in `change_rows` as a change touches them. The
+ * first touch in a change keeps `before`; every touch updates `after`, so
+ * a row changed twice in one write keeps its state from before the write
+ * and from after it. (`where not exists` rather than `insert or ignore`: an
+ * `or` clause on the statement that fired a trigger overrides the ones in
+ * its body.)
+ */
+function historyTriggers(
+  table: string,
+  kind: string,
+  nameColumn: string,
+  json: string,
+  columns: string,
+) {
+  const version = "(select version from sync_meta)";
+  const note = (row: "old" | "new", before: string) => `
+    insert into change_rows (version, kind, id, name, before, after)
+    select ${version}, '${kind}', ${row}.id, ${row}.${nameColumn}, ${before}, null
+    where not exists (
+      select 1 from change_rows
+      where version = ${version} and kind = '${kind}' and id = ${row}.id
+    );`;
+  const after = (row: "old" | "new", value: string) => `
+    update change_rows set after = ${value}
+    where version = ${version} and kind = '${kind}' and id = ${row}.id;`;
+  return `
+  create trigger if not exists ${table}_history_insert
+  after insert on ${table} begin
+    ${note("new", "null")}
+    ${after("new", rowJson(json, "new"))}
+  end;
+  create trigger if not exists ${table}_history_update
+  after update of ${columns} on ${table} begin
+    ${note("old", rowJson(json, "old"))}
+    ${after("new", rowJson(json, "new"))}
+  end;
+  create trigger if not exists ${table}_history_delete
+  after delete on ${table} begin
+    ${note("old", rowJson(json, "old"))}
+    ${after("old", "null")}
   end;`;
 }

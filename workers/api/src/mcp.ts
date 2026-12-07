@@ -2,6 +2,14 @@ import { type AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { dataQueryInputSchema, dataTransactInputSchema } from "@/lib/data/spec";
 import { HttpError } from "@/lib/errors";
+import {
+  type Actor,
+  actorId,
+  type ChangeContext,
+  type HistoryPage,
+  historyQuerySchema,
+  undoInputSchema,
+} from "@/lib/history/spec";
 import { requireScope } from "@/lib/oauth/token-state";
 import { renameSpecSchema } from "@/lib/schema/spec";
 import {
@@ -16,6 +24,12 @@ function identity(auth: AuthInfo | undefined): string {
   if (typeof userId !== "string")
     throw new Error("Authenticated Superpaper user is missing.");
   return userId;
+}
+
+/** Who an MCP request acts as, for change history. */
+function changeContext(auth: AuthInfo | undefined): ChangeContext {
+  const actor = auth?.extra?.actor as Actor | undefined;
+  return { actor: actor ?? { type: "user" }, via: "mcp" };
 }
 
 function scope(auth: AuthInfo | undefined, required: string) {
@@ -45,6 +59,7 @@ export function createSuperpaperMcpServer(
   auth: AuthInfo | undefined,
 ) {
   const workspace = () => env.WORKSPACE.getByName(identity(auth));
+  const context = changeContext(auth);
   const server = new McpServer(
     { name: "superpaper", version: "0.1.0" },
     { capabilities: { tools: {} } },
@@ -101,7 +116,9 @@ export function createSuperpaperMcpServer(
     },
     async ({ planId }) => {
       scope(auth, "schema:write");
-      return result({ schema: unwrap(await workspace().applySchema(planId)) });
+      return result({
+        schema: unwrap(await workspace().applySchema(planId, context)),
+      });
     },
   );
 
@@ -125,13 +142,13 @@ export function createSuperpaperMcpServer(
     {
       title: "Transact data",
       description:
-        "Atomically create, update, merge JSON fields, link, unlink, or delete records using operations validated against the live schema. A create may declare ref: 'name'; any later id or targetIds can use '@name'. Deletes require confirm: true unless dryRun is true.",
+        "Atomically create, update, merge JSON fields, link, unlink, or delete records using operations validated against the live schema. A create may declare ref: 'name'; any later id or targetIds can use '@name'. Deletes require confirm: true unless dryRun is true. Returns `change`, the number to pass to `undo` to reverse it.",
       inputSchema: dataTransactInputSchema,
       annotations: { destructiveHint: true },
     },
     async (input) => {
       scope(auth, "data:write");
-      return result(unwrap(await workspace().transact(input)));
+      return result(unwrap(await workspace().transact(input, context)));
     },
   );
 
@@ -184,7 +201,9 @@ export function createSuperpaperMcpServer(
     },
     async (input) => {
       scope(auth, "data:write");
-      return result({ view: unwrap(await workspace().createView(input)) });
+      return result({
+        view: unwrap(await workspace().createView(input, context)),
+      });
     },
   );
 
@@ -202,7 +221,7 @@ export function createSuperpaperMcpServer(
     async ({ slug, patch }) => {
       scope(auth, "data:write");
       return result({
-        view: unwrap(await workspace().updateView(slug, patch)),
+        view: unwrap(await workspace().updateView(slug, patch, context)),
       });
     },
   );
@@ -221,7 +240,40 @@ export function createSuperpaperMcpServer(
     },
     async ({ slug }) => {
       scope(auth, "data:write");
-      return result(unwrap(await workspace().deleteView(slug)));
+      return result(unwrap(await workspace().deleteView(slug, context)));
+    },
+  );
+
+  server.registerTool(
+    "history",
+    {
+      title: "List change history",
+      description:
+        "List changes to the workspace, newest first, for the last 30 days: who made each one (`by`, with an `actorId`), when, and how many records it created, updated or deleted. Every write by anyone (the person in the app, you, other agents and apps) is one numbered change. Filter by actor, entity, record or since; `deleted: true` lists changes that deleted records (the trash). Pass `details: true` to see rows before and after, or `change` for one change in full. Use `undo` to reverse changes. `you` is your own actorId.",
+      inputSchema: historyQuerySchema,
+      annotations: { readOnlyHint: true },
+    },
+    async (input) => {
+      scope(auth, "data:read");
+      return result({
+        you: actorId(context.actor),
+        ...(unwrap(await workspace().history(input)) as HistoryPage),
+      });
+    },
+  );
+
+  server.registerTool(
+    "undo",
+    {
+      title: "Undo changes",
+      description:
+        "Reverse changes from `history` (or a `transact` result): deleted records and their links come back, edits revert, and created records are removed. Several changes are undone newest first, all or nothing. Refuses if rows were changed since, listing them, unless force is true. The undo is itself a change that can be undone. Run with dryRun first; a real undo needs confirm: true.",
+      inputSchema: undoInputSchema,
+      annotations: { destructiveHint: true },
+    },
+    async (input) => {
+      scope(auth, "data:write");
+      return result(unwrap(await workspace().undo(input, context)));
     },
   );
 

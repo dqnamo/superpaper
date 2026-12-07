@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowsDownUpIcon,
@@ -80,7 +81,10 @@ export function EntityPage({
   view,
   viewQuery,
   viewActions,
+  onUndoDelete,
 }: {
+  /** Brings back a record deleted here; shows an Undo toast when set. */
+  onUndoDelete?: (recordId: string) => Promise<unknown>;
   entity: EntitySpec;
   schema: SchemaSpec;
   dataClient: DataClient;
@@ -91,6 +95,8 @@ export function EntityPage({
   viewActions?: ReactNode;
 }) {
   const [mutationError, setMutationError] = useState("");
+  const [deleted, setDeleted] = useState<{ id: string; at: number }>();
+  const [restoring, setRestoring] = useState(false);
   const [offset, setOffset] = useState(0);
   const [sort, setSort] = useState<{
     field: string;
@@ -239,12 +245,36 @@ export function EntityPage({
         dataClient.tx[entity.name][deleting.id].delete(),
       );
       setDeleting(undefined);
+      if (onUndoDelete) setDeleted({ id: deleting.id, at: Date.now() });
     } catch (caught) {
       setMutationError(
         caught instanceof Error ? caught.message : "Could not delete record.",
       );
     }
   }
+
+  async function undoDelete() {
+    if (!deleted || !onUndoDelete) return;
+    setRestoring(true);
+    try {
+      await onUndoDelete(deleted.id);
+      setDeleted(undefined);
+    } catch (caught) {
+      setMutationError(
+        caught instanceof Error ? caught.message : "Could not undo the delete.",
+      );
+      setDeleted(undefined);
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  // The toast goes after a few seconds; History keeps the undo for 30 days.
+  useEffect(() => {
+    if (!deleted || restoring) return;
+    const timer = setTimeout(() => setDeleted(undefined), 6000);
+    return () => clearTimeout(timer);
+  }, [deleted, restoring]);
 
   return (
     <div className="flex min-h-screen flex-col md:min-h-0">
@@ -555,8 +585,8 @@ export function EntityPage({
             <div className="p-5">
               <AlertDialog.Title>Delete this record?</AlertDialog.Title>
               <AlertDialog.Description className="mt-2">
-                This removes the record and its relationships. This action
-                cannot be undone.
+                This removes the record and its relationships. You can undo it
+                from History for 30 days.
               </AlertDialog.Description>
             </div>
             <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">
@@ -570,6 +600,24 @@ export function EntityPage({
           </AlertDialog.Popup>
         </AlertDialog.Portal>
       </AlertDialog.Root>
+      {deleted && (
+        <div
+          key={deleted.at}
+          role="status"
+          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-grayscale-11 bg-grayscale-12 py-2 pl-4 pr-2 text-sm text-grayscale-1 shadow-xl animate-[toast-in_180ms_ease-out] motion-reduce:animate-none dark:border-grayscale-6 dark:bg-grayscale-3 dark:text-grayscale-12"
+        >
+          <span>Record deleted</span>
+          <button
+            type="button"
+            onClick={undoDelete}
+            disabled={restoring}
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 font-medium text-accent-7 outline-none transition-colors duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent-8 disabled:opacity-60 dark:text-accent-11 dark:hover:bg-grayscale-5"
+          >
+            <ArrowCounterClockwiseIcon size={14} weight="bold" />
+            {restoring ? "Restoring…" : "Undo"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
