@@ -168,3 +168,7 @@ View tools reuse the `data:read` and `data:write` scopes, so existing clients do
 The smoke command expects an OAuth access token with all four Superpaper scopes. It connects through the official MCP v2 client, checks the tool catalog, adds and later removes a temporary field, and exercises generic query plus atomic create, update, and confirmed delete against Notes.
 
 The OAuth smoke command is intended for deployment verification. It acts as whoever owns `SMOKE_SESSION_TOKEN` (sign in to the deployment and copy `localStorage["superpaper.session"]`), then verifies dynamic registration, PKCE, audience binding, code reuse rejection, scope enforcement, refresh rotation and reuse detection, revocation, and the complete MCP smoke flow against `APP_ORIGIN`.
+
+## License
+
+Superpaper is [MIT licensed](LICENSE).
