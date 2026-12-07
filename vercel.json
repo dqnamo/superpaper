@@ -1,5 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["iad1"],
-  "installCommand": "pnpm install --frozen-lockfile --filter superpaper"
+  "git": { "deploymentEnabled": false }
 }

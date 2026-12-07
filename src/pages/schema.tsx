@@ -1,5 +1,3 @@
-"use client";
-
 import { SchemaPage } from "@/components/schema-page";
 import { useWorkspace } from "@/components/workspace-provider";
 

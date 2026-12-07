@@ -1,8 +1,6 @@
-"use client";
-
 import { Button as BaseButton, type ButtonProps } from "@base-ui/react/button";
-import Link, { type LinkProps } from "next/link";
 import type { AnchorHTMLAttributes } from "react";
+import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 
 const variants = {
@@ -35,11 +33,12 @@ export function Button({
 export function ButtonLink({
   className,
   variant = "secondary",
+  href,
   ...props
-}: LinkProps &
-  Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkProps> & {
-    variant?: keyof typeof variants;
-  }) {
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
+  href: string;
+  variant?: keyof typeof variants;
+}) {
   return (
     <Link
       className={cn(
@@ -47,6 +46,7 @@ export function ButtonLink({
         variants[variant],
         className,
       )}
+      to={href}
       {...props}
     />
   );

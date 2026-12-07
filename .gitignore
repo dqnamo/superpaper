@@ -15,12 +15,8 @@
 /playwright-report
 /test-results
 
-# next.js
-/.next/
-/out/
-
 # production
-/build
+/dist
 
 # misc
 .DS_Store
@@ -36,12 +32,8 @@ yarn-error.log*
 .env*
 !.env.example
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # local zero-cache replica (pnpm dev:zero)
 /.zero

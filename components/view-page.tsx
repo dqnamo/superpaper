@@ -1,8 +1,6 @@
-"use client";
-
 import { NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { undoDeletion } from "@/lib/history/client";
 import { deleteView, useViews } from "@/lib/views/client";
 import { browserTimezone, resolveViewQuery } from "@/lib/views/query-template";
@@ -60,7 +58,7 @@ export function ViewPage({ slug }: { slug: string }) {
 function ResolvedView({ view }: { view: ViewSpec }) {
   const { schema, dataClient, user } = useWorkspace();
   const { views } = useViews(dataClient);
-  const router = useRouter();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState("");
@@ -96,7 +94,7 @@ function ResolvedView({ view }: { view: ViewSpec }) {
       setError("");
       await deleteView(dataClient, view);
       setConfirmingDelete(false);
-      router.push("/");
+      navigate("/");
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Could not delete the view.",

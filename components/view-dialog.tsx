@@ -1,7 +1,5 @@
-"use client";
-
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import type { DataClient } from "@/lib/data/client";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import { createView, updateView } from "@/lib/views/client";
@@ -51,7 +49,7 @@ export function ViewDialog({
   view?: ViewSpec;
   onClose: () => void;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const entity = defaultEntity ?? schema.entities[0]?.name ?? "";
   const [name, setName] = useState(view?.name ?? "");
   const [description, setDescription] = useState(view?.description ?? "");
@@ -86,7 +84,7 @@ export function ViewDialog({
       } else {
         const slug = await createView(dataClient, schema, existingViews, input);
         onClose();
-        router.push(`/views/${encodeURIComponent(slug)}`);
+        navigate(`/views/${encodeURIComponent(slug)}`);
       }
     } catch (caught) {
       setError(

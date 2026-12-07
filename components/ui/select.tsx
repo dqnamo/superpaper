@@ -1,5 +1,3 @@
-"use client";
-
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { cn } from "@/helpers/classname-helper";

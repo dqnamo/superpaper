@@ -6,7 +6,7 @@ OAuth, and the browser sync socket. Deploying and the data migration are in
 
 ```
 src/
-  index.ts              routes (every former Next.js API route, /mcp, /oauth, /sync, /admin)
+  index.ts              routes (/api, /mcp, /oauth, /sync, /admin; the web app is static assets)
   mcp.ts                the MCP tools, answered by the caller's Workspace
   control/              D1: sign-in codes, sessions, API keys, OAuth, account deletion
   workspace/

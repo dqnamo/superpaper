@@ -1,5 +1,3 @@
-"use client";
-
 import { PlusIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { apiRequest } from "@/lib/api-client";

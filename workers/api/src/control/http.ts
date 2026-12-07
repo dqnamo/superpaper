@@ -11,7 +11,7 @@ export function json(body: unknown, init: ResponseInit = {}) {
   });
 }
 
-/** The JSON error shape every /api route used under Next.js. */
+/** The JSON error shape of every /api route: { error }. */
 export function errorResponse(error: unknown): Response {
   if (error instanceof HttpError) {
     return json(

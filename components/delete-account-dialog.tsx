@@ -1,5 +1,3 @@
-"use client";
-
 import { TrashIcon } from "@phosphor-icons/react";
 import { type FormEvent, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api-client";

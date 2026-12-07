@@ -1,5 +1,3 @@
-"use client";
-
 import {
   BracketsCurlyIcon,
   ClockCounterClockwiseIcon,
@@ -11,9 +9,8 @@ import {
   SlidersHorizontalIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { auth } from "@/lib/auth/client";
 import { useViews } from "@/lib/views/client";
@@ -35,7 +32,7 @@ function NavLink({
 }) {
   return (
     <Link
-      href={href}
+      to={href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -79,7 +76,7 @@ function SectionLabel({
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, schema, dataClient } = useWorkspace();
   const { views } = useViews(dataClient);
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [creatingView, setCreatingView] = useState(false);
 

@@ -3,16 +3,17 @@
 Superpaper is a personal knowledge database, built on Cloudflare.
 
 ```
-browser ──HTTPS──▶ Next.js UI (Vercel) ──rewrites /api /mcp /oauth──▶ superpaper-api Worker
-   │                                                                     │      │
-   └──────────────── WebSocket /sync ────────────────────────────────────┘      │
-                                                                                ├─▶ D1: accounts, sessions, API keys, OAuth
-                                                                                └─▶ Workspace Durable Object per person (SQLite)
+browser ──HTTPS + WebSocket /sync──▶ superpaper.app: the superpaper-api Worker
+                                       ├─ static assets: the Vite + React app (dist/)
+                                       ├─ /api, /mcp, /oauth, /sync, /.well-known, /admin
+                                       ├─▶ D1: accounts, sessions, API keys, OAuth
+                                       └─▶ Workspace Durable Object per person (SQLite)
 ```
 
 - **Each person's workspace is a Durable Object** with its own SQLite database: their schema, records, links, saved views and schema plans. It handles one event at a time, so writes need no locks, and there is no `user_id` anywhere inside it. Records of every user-defined entity share one `records` table with their fields as JSON, so editing the schema changes metadata rather than DDL.
 - **D1 holds what is shared**: users, sign-in codes, sessions, API keys and OAuth state, every secret stored only as a peppered HMAC.
-- **The `superpaper-api` Worker** (`workers/api`) serves the JSON API, MCP, OAuth and the sync socket. The Next.js app is only the UI; it forwards those paths to the Worker, so everything still lives at the app's origin.
+- **The `superpaper-api` Worker** (`workers/api`) serves the JSON API, MCP, OAuth and the sync socket, and the web app's files (Workers static assets), so everything lives at one origin. Its own paths run the Worker first (`run_worker_first` in `wrangler.jsonc`); any other path is a file, or `index.html` for the app's routes.
+- **The web app** (`src/`, `components/`, `lib/`) is a Vite + React single-page app with React Router (`src/routes.tsx`). Pages load their code on first visit.
 - **Sync** (`lib/sync`): the browser keeps a copy of the workspace in IndexedDB and stays in step over a WebSocket to the Durable Object. Every row carries the version at which it last changed, so a returning browser gets only what changed. Writes are named mutations that run at once against the browser's copy and again, authoritatively, in the Durable Object; a rejected one disappears from the browser and a banner says why. Changes made offline are kept and sent when the connection returns.
 
 The same SuperQL evaluator (`lib/data/engine.ts`) and write logic (`lib/data/transaction.ts`, `lib/sync/mutators.ts`) run in the browser and in the Durable Object, so the sidebar, the API and MCP always agree.
@@ -55,16 +56,16 @@ You need Node 24. Everything runs locally under Wrangler; there is no database t
 
 ```bash
 pnpm install
-cp .env.example .env.local
 printf 'APP_ORIGIN=http://localhost:3000\nOAUTH_TOKEN_PEPPER=%s\nEMAIL_DEV_LOG=1\n' \
   "$(openssl rand -base64 32)" > workers/api/.dev.vars
 pnpm --filter superpaper-api exec wrangler d1 migrations apply superpaper-control --local
 pnpm dev:api                   # the Worker on :8787 (separate terminal)
-pnpm dev                       # the app on :3000
+pnpm dev                       # the app on :3000; Vite forwards the Worker's paths to :8787
 ```
 
 With `EMAIL_DEV_LOG=1`, sign-in codes are printed in the `pnpm dev:api` log
-instead of being emailed. In production they go out through the
+instead of being emailed. To try the production setup locally, `pnpm build`
+and open the Worker itself on :8787, which then serves the built app too. In production they go out through the
 `superpaper-email` Worker (`deploy/cloudflare`).
 Deploying, and moving the data over from Postgres, is covered in
 [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
@@ -79,8 +80,8 @@ pnpm test              # unit tests
 pnpm test:api          # the Worker in workerd: API, OAuth, MCP, sync, and the
                        # browser sync client against a real Durable Object
 pnpm test:e2e          # Playwright desktop and mobile
-pnpm build             # production Next.js build
-pnpm deploy:api        # deploy the Worker
+pnpm build             # the web app, into dist/
+pnpm deploy:api        # build the app, then deploy the Worker with it
 MCP_ACCESS_TOKEN=... pnpm mcp:smoke # official MCP client smoke test
 SMOKE_SESSION_TOKEN=... pnpm oauth:smoke # OAuth + MCP flow against APP_ORIGIN
 ```

@@ -2,7 +2,12 @@
 // One SQLite-backed Durable Object per person holds their workspace; D1
 // holds accounts, sessions, API keys and OAuth.
 //
-// Production: api.superpaper.app, serving superpaper.app.
+// It also serves the web app's files, so the app, API, MCP, OAuth and sync
+// all live at one origin.
+//
+// Production: superpaper.app. api.superpaper.app serves the same Worker,
+// for clients configured with it. (www.superpaper.app is a redirect rule in
+// the zone, not a route here.)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "superpaper-api",
@@ -32,7 +37,28 @@
     "EMAIL_FROM_ADDRESS": "login@superpaper.app",
     "EMAIL_FROM_NAME": "Superpaper"
   },
-  "routes": [{ "pattern": "api.superpaper.app", "custom_domain": true }],
+  // The web app (Vite, ../../dist from `pnpm build` at the repo root). The
+  // Worker answers its own paths first; any other path is a file, or
+  // index.html for the app's client-side routes.
+  "assets": {
+    "directory": "../../dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/mcp",
+      "/oauth/register",
+      "/oauth/token",
+      "/oauth/revoke",
+      "/.well-known/*",
+      "/sync",
+      "/admin/*",
+      "/health"
+    ]
+  },
+  "routes": [
+    { "pattern": "superpaper.app", "custom_domain": true },
+    { "pattern": "api.superpaper.app", "custom_domain": true }
+  ],
   "observability": { "enabled": true }
   // Secrets: OAUTH_TOKEN_PEPPER (random; set at deploy), and ADMIN_SECRET
   // only while migrating or restoring (see deploy/cloudflare/README.md).

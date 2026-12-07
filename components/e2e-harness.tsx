@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { DataClient } from "@/lib/data/client";
 import { newId as id } from "@/lib/data/ids";
