@@ -158,7 +158,8 @@ export function AuthScreen({
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
       <section className="sticky top-0 hidden h-dvh overflow-hidden border-r border-grayscale-4 lg:flex lg:flex-col">
         <Logo className="gap-2.5 px-12 pt-12 text-base" markClassName="h-7" />
-        <div className="mt-[14vh] flex flex-col items-start gap-5 px-12">
+        {/* Centred in the space between the logo and the preview. */}
+        <div className="flex flex-1 flex-col items-start justify-center gap-5 px-12">
           <div className="flex max-w-md flex-col gap-2">
             <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
               A portable and flexible database that you can connect to all your
@@ -171,7 +172,7 @@ export function AuthScreen({
           </div>
           <ProjectLinks />
         </div>
-        <LandingPreview className="mt-12 ml-12 flex-1" />
+        <LandingPreview className="ml-12 h-[52%] shrink-0" />
       </section>
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">

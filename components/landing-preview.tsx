@@ -63,23 +63,19 @@ function CellContent({ value, kind }: { value: string; kind: ColumnKind }) {
 const kindOf = (column: SampleColumn): ColumnKind => column.kind ?? "text";
 
 /**
- * The right side of a folder tab: the top edge rounds off into a 45° slope
- * down to the bottom. Fill, then the border along the top and slope (and,
+ * The right side of a folder tab: the top edge rounds off into a 45° slope,
+ * which curves out again into the bottom edge. Fill, then the border along the top and slope (and,
  * for tabs behind, along the bottom).
  */
 function TabSlope({ active }: { active: boolean }) {
   return (
-    <svg
-      viewBox="0 0 43 36"
-      aria-hidden="true"
-      className="h-9 w-[43px] shrink-0"
-    >
+    <svg viewBox="0 0 48 36" aria-hidden="true" className="h-9 w-12 shrink-0">
       <path
-        d="M0 0 H2 Q7 0 10.54 3.54 L43 36 H0 Z"
+        d="M0 0 H2 Q7 0 10.54 3.54 L39.46 32.46 Q43 36 48 36 H0 Z"
         className={active ? "fill-grayscale-0" : "fill-grayscale-2"}
       />
       <path
-        d="M0 0.5 H2 Q6.8 0.5 10.2 3.9 L42.3 36"
+        d="M0 0.5 H2 Q6.8 0.5 10.2 3.9 L39.1 32.8 Q42.8 35.5 48 35.5"
         fill="none"
         className="stroke-grayscale-5"
         strokeWidth="1"
@@ -87,7 +83,7 @@ function TabSlope({ active }: { active: boolean }) {
       />
       {!active && (
         <path
-          d="M0 35.5 H43"
+          d="M0 35.5 H48"
           className="stroke-grayscale-5"
           strokeWidth="1"
           vectorEffect="non-scaling-stroke"
@@ -118,12 +114,13 @@ export function LandingPreview({ className }: { className?: string }) {
               setActive(0);
             }}
             className={cn(
-              "h-7 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors duration-150",
+              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border pr-3 pl-2.5 text-xs font-medium transition-colors duration-150",
               index === useCase
                 ? "border-grayscale-12 bg-grayscale-12 text-grayscale-0"
                 : "border-grayscale-5 bg-grayscale-0 text-grayscale-11 hover:border-grayscale-7 hover:text-grayscale-12",
             )}
           >
+            <span aria-hidden="true">{item.emoji}</span>
             {item.label}
           </button>
         ))}
@@ -141,7 +138,7 @@ export function LandingPreview({ className }: { className?: string }) {
                 "relative flex cursor-pointer items-end outline-none",
                 // Each tab tucks its straight left edge under the slope of
                 // the one before it.
-                index > 0 && "-ml-6",
+                index > 0 && "-ml-7",
                 isActive ? "z-20" : "z-10 hover:[&>span]:text-grayscale-12",
               )}
               style={{ zIndex: isActive ? 30 : 20 - index }}

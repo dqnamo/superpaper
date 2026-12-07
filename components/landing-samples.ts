@@ -15,7 +15,7 @@ export type SampleTable = {
   rows: string[][];
 };
 
-export type UseCase = { label: string; tables: SampleTable[] };
+export type UseCase = { label: string; emoji: string; tables: SampleTable[] };
 
 /** Status badge colours, by status. Anything not listed is grey. */
 export const STATUS_TONES: Record<string, "blue" | "green" | "red"> = {
@@ -53,6 +53,7 @@ export const STATUS_TONES: Record<string, "blue" | "green" | "red"> = {
 export const USE_CASES: UseCase[] = [
   {
     label: "For you",
+    emoji: "🙋",
     tables: [
       {
         name: "Notes",
@@ -123,6 +124,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For founders",
+    emoji: "🚀",
     tables: [
       {
         name: "Investors",
@@ -183,6 +185,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For writers",
+    emoji: "✍️",
     tables: [
       {
         name: "Drafts",
@@ -256,6 +259,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For researchers",
+    emoji: "🔬",
     tables: [
       {
         name: "Papers",
@@ -337,6 +341,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For recruiters",
+    emoji: "🤝",
     tables: [
       {
         name: "Candidates",
@@ -433,6 +438,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For developers",
+    emoji: "💻",
     tables: [
       {
         name: "Issues",
@@ -474,6 +480,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For sales",
+    emoji: "📈",
     tables: [
       {
         name: "Deals",
@@ -523,6 +530,7 @@ export const USE_CASES: UseCase[] = [
   },
   {
     label: "For agents",
+    emoji: "🤖",
     tables: [
       {
         name: "Memories",
