@@ -133,7 +133,8 @@ export function AuthScreen({
         <Logo className="gap-2.5 text-base" markClassName="h-7" />
         <div className="my-auto flex flex-col items-start gap-4">
           <h1 className="text-sm font-medium">
-            A knowledge system shaped like your work.
+            A portable and flexible database that you can connect to all your
+            agents.
           </h1>
           <DeployButton />
         </div>
