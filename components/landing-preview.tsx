@@ -241,28 +241,23 @@ function CellContent({ cell }: { cell: Cell }) {
 }
 
 /**
- * One slanted side of a folder tab: the fill, and the border along the
- * slant (and, for tabs behind, along the bottom).
+ * The right side of a folder tab: the top edge rounds off into a 45° slope
+ * down to the bottom. Fill, then the border along the top and slope (and,
+ * for tabs behind, along the bottom).
  */
-function TabEdge({
-  side,
-  active,
-}: {
-  side: "left" | "right";
-  active: boolean;
-}) {
+function TabSlope({ active }: { active: boolean }) {
   return (
     <svg
-      viewBox="0 0 14 36"
+      viewBox="0 0 43 36"
       aria-hidden="true"
-      className={cn("h-9 w-3.5 shrink-0", side === "right" && "-scale-x-100")}
+      className="h-9 w-[43px] shrink-0"
     >
       <path
-        d="M0 36 L10.6 2.6 Q11.4 0 14 0 V36 Z"
+        d="M0 0 H2 Q7 0 10.54 3.54 L43 36 H0 Z"
         className={active ? "fill-grayscale-0" : "fill-grayscale-2"}
       />
       <path
-        d="M0 35.5 L10.6 2.6 Q11.4 0 14 0"
+        d="M0 0.5 H2 Q6.8 0.5 10.2 3.9 L42.3 36"
         fill="none"
         className="stroke-grayscale-5"
         strokeWidth="1"
@@ -270,7 +265,7 @@ function TabEdge({
       />
       {!active && (
         <path
-          d="M0 35.5 H14"
+          d="M0 35.5 H43"
           className="stroke-grayscale-5"
           strokeWidth="1"
           vectorEffect="non-scaling-stroke"
@@ -286,7 +281,7 @@ export function LandingPreview({ className }: { className?: string }) {
   const columns = `48px ${table.columns.map((column) => column.width).join(" ")}`;
   return (
     <div className={cn("flex min-h-0 flex-col", className)} aria-hidden="true">
-      <div className="relative z-10 -mb-px flex pl-4">
+      <div className="relative z-10 -mb-px flex">
         {TABLES.map((item, index) => {
           const isActive = index === active;
           return (
@@ -297,15 +292,16 @@ export function LandingPreview({ className }: { className?: string }) {
               onClick={() => setActive(index)}
               className={cn(
                 "relative flex cursor-pointer items-end outline-none",
-                index > 0 && "-ml-2",
+                // Each tab tucks its straight left edge under the slope of
+                // the one before it.
+                index > 0 && "-ml-6",
                 isActive ? "z-20" : "z-10 hover:[&>span]:text-grayscale-12",
               )}
               style={{ zIndex: isActive ? 30 : 20 - index }}
             >
-              <TabEdge side="left" active={isActive} />
               <span
                 className={cn(
-                  "flex h-9 items-center gap-2 border-t border-grayscale-5 px-2.5 text-sm transition-colors duration-150",
+                  "flex h-9 items-center gap-2 rounded-tl-lg border-t border-l border-grayscale-5 pr-0.5 pl-3.5 text-sm transition-colors duration-150",
                   isActive
                     ? "bg-grayscale-0 font-medium text-grayscale-12"
                     : "border-b bg-grayscale-2 text-grayscale-10",
@@ -316,12 +312,12 @@ export function LandingPreview({ className }: { className?: string }) {
                   {item.rows.length}
                 </span>
               </span>
-              <TabEdge side="right" active={isActive} />
+              <TabSlope active={isActive} />
             </button>
           );
         })}
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-grayscale-5 bg-grayscale-0">
+      <div className="min-h-0 flex-1 overflow-hidden border-t border-l border-grayscale-5 bg-grayscale-0">
         <div
           className="grid border-b border-grayscale-4 font-mono text-[11px] text-grayscale-9"
           style={{ gridTemplateColumns: columns }}
