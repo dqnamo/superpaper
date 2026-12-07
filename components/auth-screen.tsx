@@ -3,6 +3,7 @@ import { cn } from "@/helpers/classname-helper";
 import { auth as defaultAuth } from "@/lib/auth/client";
 import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { CloudflareLogo, GitHubLogo } from "./brand-icons";
+import { LandingPreview } from "./landing-preview";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -155,9 +156,9 @@ export function AuthScreen({
 
   return (
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
-      <section className="hidden border-r border-grayscale-4 p-12 lg:flex lg:flex-col">
-        <Logo className="gap-2.5 text-base" markClassName="h-7" />
-        <div className="my-auto flex flex-col items-start gap-5 pb-24">
+      <section className="sticky top-0 hidden h-dvh overflow-hidden border-r border-grayscale-4 lg:flex lg:flex-col">
+        <Logo className="gap-2.5 px-12 pt-12 text-base" markClassName="h-7" />
+        <div className="mt-[14vh] flex flex-col items-start gap-5 px-12">
           <div className="flex max-w-md flex-col gap-2">
             <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
               A portable and flexible database that you can connect to all your
@@ -170,6 +171,7 @@ export function AuthScreen({
           </div>
           <ProjectLinks />
         </div>
+        <LandingPreview className="mt-14 ml-12 flex-1" />
       </section>
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
