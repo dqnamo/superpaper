@@ -1,6 +1,7 @@
 {
   "name": "superpaper-example-tasks",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
