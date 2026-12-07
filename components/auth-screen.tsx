@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { auth as defaultAuth } from "@/lib/auth/client";
+import { DEPLOY_BUTTON_IMAGE, DEPLOY_URL } from "@/lib/deploy/button";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 
@@ -10,6 +11,24 @@ export type AuthActions = {
     code: string;
   }) => Promise<unknown>;
 };
+
+function DeployButton({ className }: { className?: string }) {
+  return (
+    <a
+      href={DEPLOY_URL}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-block rounded-md outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 active:scale-[0.97] motion-reduce:transform-none ${className ?? ""}`}
+    >
+      <img
+        src={DEPLOY_BUTTON_IMAGE}
+        alt="Deploy to Cloudflare"
+        width={184}
+        height={39}
+      />
+    </a>
+  );
+}
 
 const SETUP_GUIDE = "https://github.com/dqnamo/superpaper#deploy-your-own";
 
@@ -121,6 +140,12 @@ export function AuthScreen({
             connected tables. Your coding agents can work with the same data
             through MCP.
           </p>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <DeployButton />
+            <p className="text-sm text-grayscale-10">
+              Or run your own copy, free, on Cloudflare.
+            </p>
+          </div>
         </div>
         <p className="text-xs text-grayscale-9">
           Synced to this browser, so it opens instantly and works offline.
@@ -197,6 +222,12 @@ export function AuthScreen({
                 Use another email
               </button>
             )}
+          </div>
+          <div className="mt-12 flex flex-col items-start gap-3 border-t border-grayscale-4 pt-6 lg:hidden">
+            <p className="text-sm text-grayscale-10">
+              Or run your own copy, free, on Cloudflare.
+            </p>
+            <DeployButton />
           </div>
         </form>
       </section>
