@@ -123,7 +123,7 @@ export function AuthScreen({
   return (
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
       <section className="hidden border-r border-grayscale-4 bg-grayscale-2 p-12 lg:flex lg:flex-col lg:justify-between">
-        <Logo className="gap-3 text-lg" markClassName="h-9" />
+        <Logo className="gap-2.5 text-base" markClassName="h-7" />
         <div className="max-w-xl">
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-accent-10">
             Your data, in its own database
@@ -150,7 +150,7 @@ export function AuthScreen({
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
           {!emailReady && <EmailSetupNotice />}
-          <Logo className="mb-10 gap-3 text-lg lg:hidden" markClassName="h-9" />
+          <Logo className="mb-10 gap-2.5 text-base lg:hidden" markClassName="h-7" />
           <h2 className="text-2xl font-semibold tracking-tight">
             {sent ? "Check your inbox" : "Welcome back"}
           </h2>
