@@ -1,6 +1,8 @@
+import { CloudIcon } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
+import { cn } from "@/helpers/classname-helper";
 import { auth as defaultAuth } from "@/lib/auth/client";
-import { DEPLOY_BUTTON_IMAGE, DEPLOY_URL } from "@/lib/deploy/button";
+import { DEPLOY_URL } from "@/lib/deploy/button";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -13,20 +15,20 @@ export type AuthActions = {
   }) => Promise<unknown>;
 };
 
+/** Opens Cloudflare's flow that deploys a copy of Superpaper to the visitor's account. */
 function DeployButton({ className }: { className?: string }) {
   return (
     <a
       href={DEPLOY_URL}
       target="_blank"
       rel="noreferrer"
-      className={`inline-block rounded-md outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 active:scale-[0.97] motion-reduce:transform-none ${className ?? ""}`}
+      className={cn(
+        "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-b-2 border-grayscale-12 bg-grayscale-12 px-3 text-sm font-medium text-grayscale-0 outline-none transition-[background-color,border-color,transform] duration-150 ease-out hover:border-grayscale-11 hover:bg-grayscale-11 focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 active:scale-[0.97] motion-reduce:transform-none dark:border-grayscale-7 dark:bg-grayscale-7 dark:text-grayscale-12 dark:hover:bg-grayscale-8",
+        className,
+      )}
     >
-      <img
-        src={DEPLOY_BUTTON_IMAGE}
-        alt="Deploy to Cloudflare"
-        width={184}
-        height={39}
-      />
+      <CloudIcon size={15} weight="fill" />
+      Deploy to Cloudflare
     </a>
   );
 }
@@ -122,30 +124,14 @@ export function AuthScreen({
 
   return (
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
-      <section className="hidden border-r border-grayscale-4 bg-grayscale-2 p-12 lg:flex lg:flex-col lg:justify-between">
+      <section className="hidden border-r border-grayscale-4 bg-grayscale-2 p-12 lg:flex lg:flex-col">
         <Logo className="gap-2.5 text-base" markClassName="h-7" />
-        <div className="max-w-xl">
-          <p className="font-mono text-xs uppercase tracking-[0.16em] text-accent-10">
-            Your data, in its own database
-          </p>
-          <h1 className="mt-4 text-5xl font-semibold leading-[1.05] tracking-[-0.04em]">
+        <div className="my-auto flex flex-col items-start gap-4">
+          <h1 className="text-sm font-medium">
             A knowledge system shaped like your work.
           </h1>
-          <p className="mt-5 max-w-md text-base leading-7 text-grayscale-10">
-            Define the things you care about, then manage them as clear,
-            connected tables. Your coding agents can work with the same data
-            through MCP.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <DeployButton />
-            <p className="text-sm text-grayscale-10">
-              Or run your own copy, free, on Cloudflare.
-            </p>
-          </div>
+          <DeployButton />
         </div>
-        <p className="text-xs text-grayscale-9">
-          Synced to this browser, so it opens instantly and works offline.
-        </p>
       </section>
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
@@ -217,10 +203,7 @@ export function AuthScreen({
               </button>
             )}
           </div>
-          <div className="mt-12 flex flex-col items-start gap-3 border-t border-grayscale-4 pt-6 lg:hidden">
-            <p className="text-sm text-grayscale-10">
-              Or run your own copy, free, on Cloudflare.
-            </p>
+          <div className="mt-12 border-t border-grayscale-4 pt-6 lg:hidden">
             <DeployButton />
           </div>
         </form>
