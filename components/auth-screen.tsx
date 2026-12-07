@@ -124,7 +124,7 @@ export function AuthScreen({
 
   return (
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
-      <section className="hidden border-r border-grayscale-4 bg-grayscale-2 p-12 lg:flex lg:flex-col">
+      <section className="hidden border-r border-grayscale-4 p-12 lg:flex lg:flex-col">
         <Logo className="gap-2.5 text-base" markClassName="h-7" />
         <div className="my-auto flex flex-col items-start gap-4">
           <h1 className="text-sm font-medium">
