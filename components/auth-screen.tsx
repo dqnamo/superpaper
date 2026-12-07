@@ -150,7 +150,10 @@ export function AuthScreen({
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
           {!emailReady && <EmailSetupNotice />}
-          <Logo className="mb-10 gap-2.5 text-base lg:hidden" markClassName="h-7" />
+          <Logo
+            className="mb-10 gap-2.5 text-base lg:hidden"
+            markClassName="h-7"
+          />
           <h2 className="text-2xl font-semibold tracking-tight">
             {sent ? "Check your inbox" : "Welcome back"}
           </h2>
