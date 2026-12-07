@@ -22,10 +22,12 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "migration:export": "node --env-file-if-exists=.env.superlayer scripts/migration/export-superlayer.ts",
     "migration:import": "node --env-file-if-exists=.env.local scripts/migration/import-postgres.ts",
-    "dev:api": "pnpm --filter superpaper-api dev",
+    "dev:api": "wrangler dev",
     "test:api": "pnpm --filter superpaper-api test",
     "typecheck:api": "pnpm --filter superpaper-api typecheck",
-    "deploy:api": "vite build && pnpm --filter superpaper-api run deploy"
+    "deploy:api": "vite build && pnpm run deploy",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -61,7 +63,27 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "vite": "^7.3.8",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "wrangler": "^4.169.0"
   },
-  "packageManager": "pnpm@11.1.3"
+  "packageManager": "pnpm@11.1.3",
+  "cloudflare": {
+    "bindings": {
+      "OAUTH_TOKEN_PEPPER": {
+        "description": "A random secret that every stored token and key is hashed with. Generate one with `openssl rand -base64 32` and keep it: changing it signs everyone out."
+      },
+      "DB": {
+        "description": "Accounts, sessions, API keys and OAuth."
+      },
+      "WORKSPACE": {
+        "description": "Each person's workspace: a Durable Object with its own SQLite database."
+      },
+      "BACKUPS": {
+        "description": "Nightly backups of every workspace, kept 90 days."
+      },
+      "EMAIL": {
+        "description": "Sends sign-in codes. After deploying, onboard a domain under **Email Service \u2192 Email Sending** and set `EMAIL_FROM_ADDRESS` on the Worker (see the README)."
+      }
+    }
+  }
 }

@@ -37,3 +37,7 @@ yarn-error.log*
 
 # local zero-cache replica (pnpm dev:zero)
 /.zero
+
+# Worker secrets for local development (see .dev.vars.example)
+.dev.vars
+.wrangler/

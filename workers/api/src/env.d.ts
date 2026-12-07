@@ -6,7 +6,11 @@ declare namespace Cloudflare {
     DB: D1Database;
     /** Nightly workspace and account backups (src/backups.ts). */
     BACKUPS?: R2Bucket;
-    /** The web app's origin; OAuth tokens are bound to `${APP_ORIGIN}/mcp`. */
+    /**
+     * The web app's origin; OAuth tokens are bound to `${APP_ORIGIN}/mcp`.
+     * Optional in the dashboard: the fetch handler fills in the request's
+     * origin when it is unset.
+     */
     APP_ORIGIN: string;
     /** Pepper for every stored hash. Same value as the Postgres deployment. */
     OAUTH_TOKEN_PEPPER: string;

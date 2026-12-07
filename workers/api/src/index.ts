@@ -15,6 +15,7 @@ import {
   verifySessionToken,
   verifySignInCode,
 } from "./control/auth";
+import { emailConfigured } from "./control/email";
 import {
   errorResponse,
   HttpError,
@@ -95,6 +96,14 @@ route("POST", "/api/auth/api-key/exchange", async (request, env) => {
   );
   return json({ ...credential, accountCreated: created });
 });
+
+/**
+ * What a new deployment still needs, for the sign-in screen to explain.
+ * Says nothing about any account.
+ */
+route("GET", "/api/setup", (_request, env) =>
+  json({ email: emailConfigured(env) }),
+);
 
 route("GET", "/api/session", async (request, env) => {
   const user = await requireUser(env, request);
@@ -674,8 +683,12 @@ export default {
     );
   },
 
-  async fetch(request, env) {
+  async fetch(request, rawEnv) {
     const url = new URL(request.url);
+    // APP_ORIGIN is optional: a deployment reachable at one URL is that URL.
+    const env = rawEnv.APP_ORIGIN?.trim()
+      ? rawEnv
+      : { ...rawEnv, APP_ORIGIN: url.origin };
     for (const [method, pattern, handler] of routes) {
       if (method !== request.method) continue;
       const match = pattern.exec({ pathname: url.pathname });
