@@ -44,8 +44,8 @@ import {
 export { Workspace } from "./workspace/workspace";
 
 /**
- * The Superpaper backend: the JSON API the web app calls (through Vercel
- * rewrites, so it keeps the app's origin), MCP, OAuth, and the browser sync
+ * The Superpaper backend: the JSON API the web app calls, MCP, OAuth, and
+ * the browser sync
  * socket. Shared tables are in D1; each person's workspace is a Workspace
  * Durable Object named by their user id.
  */

@@ -1,5 +1,3 @@
-"use client";
-
 import { type FormEvent, useState } from "react";
 import { auth as defaultAuth } from "@/lib/auth/client";
 import { Button } from "./ui/button";

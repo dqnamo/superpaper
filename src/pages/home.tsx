@@ -1,7 +1,5 @@
-"use client";
-
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useNavigate } from "react-router";
 import { ButtonLink } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/status";
 import { useWorkspace } from "@/components/workspace-provider";
@@ -9,12 +7,13 @@ import { useWorkspace } from "@/components/workspace-provider";
 /** The workspace root has no UI of its own; it opens the first entity. */
 export default function HomeRoute() {
   const { schema } = useWorkspace();
-  const router = useRouter();
+  const navigate = useNavigate();
   const first = schema.entities[0]?.name;
 
   useEffect(() => {
-    if (first) router.replace(`/entities/${encodeURIComponent(first)}`);
-  }, [first, router]);
+    if (first)
+      navigate(`/entities/${encodeURIComponent(first)}`, { replace: true });
+  }, [first, navigate]);
 
   if (!first) {
     return (

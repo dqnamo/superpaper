@@ -1,5 +1,3 @@
-"use client";
-
 import { HistoryPage } from "@/components/history-page";
 import { useWorkspace } from "@/components/workspace-provider";
 

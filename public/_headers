@@ -1,0 +1,6 @@
+# No page is meant to be embedded. Refusing frames stops another site from
+# overlaying the OAuth consent or account screens and tricking a signed-in
+# person into clicking them.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY

@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
@@ -10,8 +8,8 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import type { DataClient } from "@/lib/data/client";
 import { newId as id } from "@/lib/data/ids";
@@ -35,27 +33,16 @@ function recordTarget(recordId: string): string {
   return `record-${recordId}`;
 }
 
+/** The record named by the URL's #record-… fragment, if any. */
 function useHighlightedRecordId(): string | undefined {
-  const [recordId, setRecordId] = useState<string>();
-
-  useEffect(() => {
-    function syncFromHash() {
-      const rawHash = window.location.hash.slice(1);
-      let hash = rawHash;
-      try {
-        hash = decodeURIComponent(rawHash);
-      } catch {
-        // Leave malformed, manually entered fragments untouched.
-      }
-      setRecordId(hash.startsWith("record-") ? hash.slice(7) : undefined);
-    }
-
-    syncFromHash();
-    window.addEventListener("hashchange", syncFromHash);
-    return () => window.removeEventListener("hashchange", syncFromHash);
-  }, []);
-
-  return recordId;
+  const rawHash = useLocation().hash.slice(1);
+  let hash = rawHash;
+  try {
+    hash = decodeURIComponent(rawHash);
+  } catch {
+    // Leave malformed, manually entered fragments untouched.
+  }
+  return hash.startsWith("record-") ? hash.slice(7) : undefined;
 }
 
 function displayValue(value: unknown, field: FieldSpec): string {
@@ -499,7 +486,7 @@ export function EntityPage({
                               <span key={linkedRecord.id}>
                                 {index > 0 && ", "}
                                 <Link
-                                  href={`/entities/${encodeURIComponent(relation.target)}#${recordTarget(linkedRecord.id)}`}
+                                  to={`/entities/${encodeURIComponent(relation.target)}#${recordTarget(linkedRecord.id)}`}
                                   className="rounded-sm font-medium text-accent-11 underline decoration-accent-6 underline-offset-2 outline-none hover:text-accent-12 hover:decoration-accent-9 focus-visible:ring-2 focus-visible:ring-accent-8"
                                 >
                                   {targetEntity

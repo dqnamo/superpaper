@@ -1,19 +1,27 @@
 # Deploying Superpaper on Cloudflare
 
 ```
-browser ──▶ superpaper.app (Next.js UI on Vercel)
-              │  rewrites /api/*, /mcp, /oauth/{register,token,revoke}, /.well-known/*
-              ▼
-            superpaper-api Worker (workers/api)
+browser ──▶ superpaper.app (and api.superpaper.app): superpaper-api Worker (workers/api)
+              ├─ static assets: the Vite + React web app (dist/, SPA fallback)
+              ├─ /api, /mcp, /oauth/{register,token,revoke}, /.well-known, /sync, /admin
               ├─ D1 "superpaper-control": users, sessions, API keys, OAuth
               ├─ Workspace Durable Object per person: schema, records, links, views
-              └─ /sync WebSocket ◀── browser (directly; rewrites can't carry WebSockets)
               ├─ R2 "superpaper-backups": nightly snapshots
               └─ send_email binding: sign-in codes from login@superpaper.app
+www.superpaper.app ──301──▶ superpaper.app (a redirect rule in the zone)
 ```
 
-**Status:** live since 2026-11-29 16:10 UTC. superpaper.app (Vercel, UI
-only) forwards to `superpaper-api` on `api.superpaper.app`, with D1
+Deploy everything with `pnpm deploy:api` from the repo root: it builds the
+web app into `dist/`, then deploys the Worker with it.
+
+The web app moved off Vercel (Next.js) onto the Worker on 2026-12-07. To
+roll back, point the `superpaper.app` A records back at Vercel
+(216.150.1.129 and 216.150.16.129, DNS-only) and redeploy the last Next.js
+commit there.
+
+**Status:** the backend has been live since 2026-11-29 16:10 UTC
+(`superpaper-api`, on `api.superpaper.app` and, since the app moved here,
+`superpaper.app`), with D1
 `superpaper-control` and R2 `superpaper-backups` (both Western Europe).
 Production data was copied from PlanetScale and verified record by record
 before the switch; Postgres's last write predates the copy, so nothing was
@@ -109,18 +117,11 @@ replace it (`--force` overrides). The cut-over:
 5. Once happy, `wrangler secret delete ADMIN_SECRET`, and retire PlanetScale
    and Railway.
 
-## 3. The app on Vercel
+## 3. The web app
 
-Set one variable and redeploy:
-
-| Variable | Value |
-| --- | --- |
-| `API_ORIGIN` | the Worker's URL, e.g. `https://api.superpaper.app` |
-
-The rewrites are computed at build time, so redeploy after changing it. The
-old variables (`DATABASE_URL`, `NEXT_PUBLIC_ZERO_CACHE_URL`,
-`OAUTH_TOKEN_PEPPER`, `APP_ORIGIN`, `EMAIL_WORKER_*`) are no longer read by the
-app and can be removed once the old deployment is retired.
+The Worker serves it (see the top of this file); there is nothing else to
+deploy. Until 2026-12-07 it was a Next.js app on Vercel that forwarded these
+paths to the Worker.
 
 ## Backups and restores
 
@@ -177,8 +178,8 @@ of Cloudflare.
 The API Worker sends sign-in codes itself through its `send_email` binding,
 from `login@superpaper.app`. The `superpaper.app` zone is on Cloudflare DNS
 and onboarded under Email Service → Email Sending (records on
-`cf-bounce.superpaper.app` and `_dmarc.superpaper.app`). The website records
-point straight at Vercel and must stay DNS-only (not proxied).
+`cf-bounce.superpaper.app` and `_dmarc.superpaper.app`). `superpaper.app`
+and `api.superpaper.app` are the Worker's custom domains.
 
 `deploy/cloudflare/email-worker.js` (the `superpaper-email` Worker) is what
 the Postgres deployment uses. It can be deleted after the cut-over; the API

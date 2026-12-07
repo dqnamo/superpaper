@@ -23,7 +23,7 @@ export default defineConfig(async () => ({
   ],
   resolve: {
     alias: {
-      // The shared lib/ code, exactly as the Next.js app imports it.
+      // The shared lib/ code, exactly as the web app imports it.
       "@/": root,
     },
   },

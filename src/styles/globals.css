@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "./colors.css";
 
+/* Self-hosted variable fonts (@fontsource-variable, imported in src/main.tsx). */
+:root {
+  --font-inter: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-jetbrains-mono:
+    "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+}
+
 @theme inline {
   --color-background: var(--grayscale-1);
   --color-foreground: var(--grayscale-12);
@@ -31,10 +38,13 @@
   --color-accent-10: var(--accent-10);
   --color-accent-11: var(--accent-11);
   --color-accent-12: var(--accent-12);
+  --color-red-2: var(--red-2);
   --color-red-3: var(--red-3);
+  --color-red-6: var(--red-6);
   --color-red-7: var(--red-7);
   --color-red-9: var(--red-9);
   --color-red-10: var(--red-10);
+  --color-red-11: var(--red-11);
   --color-green-3: var(--green-3);
   --color-green-9: var(--green-9);
   --color-green-11: var(--green-11);
