@@ -3,6 +3,7 @@
 import { NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { undoDeletion } from "@/lib/history/client";
 import { deleteView, useViews } from "@/lib/views/client";
 import { browserTimezone, resolveViewQuery } from "@/lib/views/query-template";
 import type { ViewSpec } from "@/lib/views/spec";
@@ -57,7 +58,7 @@ export function ViewPage({ slug }: { slug: string }) {
 }
 
 function ResolvedView({ view }: { view: ViewSpec }) {
-  const { schema, dataClient } = useWorkspace();
+  const { schema, dataClient, user } = useWorkspace();
   const { views } = useViews(dataClient);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -119,6 +120,7 @@ function ResolvedView({ view }: { view: ViewSpec }) {
         dataClient={dataClient}
         view={view}
         viewQuery={resolved.query}
+        onUndoDelete={(id) => undoDeletion(user.token, id)}
         viewActions={
           <>
             <Button variant="secondary" onClick={() => setEditing(true)}>

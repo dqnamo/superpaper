@@ -89,13 +89,13 @@ export async function revokeApiKey(env: Env, userId: string, apiKeyId: string) {
 export async function verifyApiKey(
   env: Env,
   key: string,
-): Promise<{ id: string; userId: string } | undefined> {
+): Promise<{ id: string; userId: string; name: string | null } | undefined> {
   if (!isSuperpaperApiKey(key)) return;
   const row = await env.DB.prepare(
-    `select id, user_id as userId from api_keys
+    `select id, user_id as userId, name from api_keys
      where key_hash = ? and revoked_at is null limit 1`,
   )
     .bind(apiKeyHash(env, key))
-    .first<{ id: string; userId: string }>();
+    .first<{ id: string; userId: string; name: string | null }>();
   return row ?? undefined;
 }

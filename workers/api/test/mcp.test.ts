@@ -20,11 +20,13 @@ describe("MCP", () => {
     const { client } = await mcpForNewUser();
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "history",
       "query",
       "schema_apply",
       "schema_get",
       "schema_plan",
       "transact",
+      "undo",
       "views_create",
       "views_delete",
       "views_list",

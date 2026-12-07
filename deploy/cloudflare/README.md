@@ -124,10 +124,11 @@ app and can be removed once the old deployment is retired.
 
 ## Backups and restores
 
-Three layers, all on by default:
+Four layers, all on by default:
 
 | What | How far back | How to restore |
 | --- | --- | --- |
+| Single changes, by anyone (change history) | 30 days | History page in the app, or MCP `undo` |
 | Accounts, sessions, keys, OAuth (D1) | any minute, 30 days | `wrangler d1 time-travel restore superpaper-control --timestamp=…` |
 | Each workspace (Durable Object SQLite) | any moment, 30 days | `POST /admin/restore/workspace` |
 | Everything, nightly at 03:17 UTC (R2 `superpaper-backups`) | 90 days | `POST /admin/restore/backup` |

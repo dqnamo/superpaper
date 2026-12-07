@@ -490,7 +490,11 @@ export async function verifyMcpAccessToken(
       // expiry. Keys are re-verified on every request, so an hour is safe.
       expiresAt: Math.floor(Date.now() / 1000) + 3600,
       resource: new URL(mcpResource(env)),
-      extra: { userId: apiKey.userId, apiKeyId: apiKey.id },
+      extra: {
+        userId: apiKey.userId,
+        apiKeyId: apiKey.id,
+        actor: { type: "api_key", id: apiKey.id, name: apiKey.name },
+      },
     };
   }
   const access = await env.DB.prepare(
@@ -528,12 +532,31 @@ export async function verifyMcpAccessToken(
     scopes: JSON.parse(access.scopes) as string[],
     expiresAt: Math.floor(access.expires_at / 1000),
     resource: new URL(access.resource),
-    extra: { userId: access.user_id },
+    extra: {
+      userId: access.user_id,
+      actor: {
+        type: "app",
+        id: access.client_id,
+        name: await clientName(env, access.client_id),
+      },
+    },
   };
+}
+
+/** The name an OAuth client registered with, for change history. */
+async function clientName(env: Env, clientId: string) {
+  const row = await env.DB.prepare(
+    "select client_name from oauth_clients where client_id = ? limit 1",
+  )
+    .bind(clientId)
+    .first<{ client_name: string | null }>();
+  return row?.client_name ?? null;
 }
 
 export type SyncAccess = {
   userId: string;
+  clientId: string;
+  clientName: string | null;
   scopes: OAuthScope[];
   /** Milliseconds since the epoch. */
   expiresAt: number;
@@ -549,12 +572,13 @@ export async function verifySyncAccessToken(
   token: string,
 ): Promise<SyncAccess | undefined> {
   const access = await env.DB.prepare(
-    `select user_id, scopes, resource, expires_at, revoked_at
+    `select user_id, client_id, scopes, resource, expires_at, revoked_at
      from oauth_access_tokens where token_hash = ? limit 1`,
   )
     .bind(tokenHash(env, token))
     .first<{
       user_id: string;
+      client_id: string;
       scopes: string;
       resource: string;
       expires_at: number;
@@ -575,6 +599,8 @@ export async function verifySyncAccessToken(
   }
   return {
     userId: access.user_id,
+    clientId: access.client_id,
+    clientName: await clientName(env, access.client_id),
     scopes: storedScopes(access.scopes),
     expiresAt: access.expires_at,
   };

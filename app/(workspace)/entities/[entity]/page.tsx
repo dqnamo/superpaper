@@ -4,9 +4,10 @@ import { useParams } from "next/navigation";
 import { EntityPage } from "@/components/entity-page";
 import { ButtonLink } from "@/components/ui/button";
 import { useWorkspace } from "@/components/workspace-provider";
+import { undoDeletion } from "@/lib/history/client";
 
 export default function EntityRoute() {
-  const { schema, dataClient } = useWorkspace();
+  const { schema, dataClient, user } = useWorkspace();
   const params = useParams<{ entity: string }>();
   const name = params.entity;
   const entity = schema.entities.find((candidate) => candidate.name === name);
@@ -34,6 +35,7 @@ export default function EntityRoute() {
       entity={entity}
       schema={schema}
       dataClient={dataClient}
+      onUndoDelete={(id) => undoDeletion(user.token, id)}
     />
   );
 }
