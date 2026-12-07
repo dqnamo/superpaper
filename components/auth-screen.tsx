@@ -23,9 +23,9 @@ function DeployButton({ className }: { className?: string }) {
       target="_blank"
       rel="noreferrer"
       className={cn(
-        // A white pill: a top highlight and a faint bottom edge inside, a
+        // A white button: a top highlight and a faint bottom edge inside, a
         // soft lift outside, and it presses in when clicked.
-        "inline-flex h-9 items-center justify-center gap-2 rounded-full border border-grayscale-5 bg-linear-to-b from-white to-grayscale-2 px-4 text-sm font-medium text-grayscale-12 outline-none",
+        "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-grayscale-5 bg-linear-to-b from-white to-grayscale-2 px-4 text-sm font-medium text-grayscale-12 outline-none",
         "shadow-[inset_0_1px_0_rgb(255_255_255),inset_0_-1px_0_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.06),0_3px_8px_-3px_rgb(0_0_0/0.1)]",
         "transition-[background-color,box-shadow,transform] duration-150 ease-out hover:to-grayscale-1 focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 active:scale-[0.97] active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.08)] motion-reduce:transform-none",
         "dark:border-grayscale-6 dark:from-grayscale-4 dark:to-grayscale-3 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_1px_2px_rgb(0_0_0/0.3)]",
