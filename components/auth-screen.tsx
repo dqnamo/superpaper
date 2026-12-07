@@ -157,11 +157,17 @@ export function AuthScreen({
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
       <section className="hidden border-r border-grayscale-4 p-12 lg:flex lg:flex-col">
         <Logo className="gap-2.5 text-base" markClassName="h-7" />
-        <div className="my-auto flex flex-col items-start gap-4 pb-24">
-          <h1 className="max-w-md text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
-            A portable and flexible database that you can connect to all your
-            agents.
-          </h1>
+        <div className="my-auto flex flex-col items-start gap-5 pb-24">
+          <div className="flex max-w-md flex-col gap-2">
+            <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
+              A portable and flexible database that you can connect to all your
+              agents.
+            </h1>
+            <p className="text-sm leading-6 text-grayscale-11 text-pretty">
+              Shape it like your work, use it from any browser, even offline,
+              and let every agent read and write it over MCP.
+            </p>
+          </div>
           <ProjectLinks />
         </div>
       </section>
