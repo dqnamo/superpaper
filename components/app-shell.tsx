@@ -14,6 +14,7 @@ import { Link, useLocation } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { auth } from "@/lib/auth/client";
 import { useViews } from "@/lib/views/client";
+import { Logo } from "./logo";
 import { ViewDialog } from "./view-dialog";
 import { useWorkspace } from "./workspace-provider";
 
@@ -105,10 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center gap-2.5 px-4">
-        <div className="grid size-7 place-items-center rounded-lg bg-accent-9 font-mono text-[11px] font-bold text-white">
-          S
-        </div>
-        <span className="text-sm font-semibold tracking-tight">Superpaper</span>
+        <Logo className="text-sm" markClassName="h-6" />
         <button
           type="button"
           className="ml-auto rounded-md p-1 text-grayscale-9 hover:bg-grayscale-3 md:hidden"

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { auth as defaultAuth } from "@/lib/auth/client";
 import { DEPLOY_BUTTON_IMAGE, DEPLOY_URL } from "@/lib/deploy/button";
+import { Logo } from "./logo";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
 
@@ -122,12 +123,7 @@ export function AuthScreen({
   return (
     <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
       <section className="hidden border-r border-grayscale-4 bg-grayscale-2 p-12 lg:flex lg:flex-col lg:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="grid size-9 place-items-center rounded-xl bg-accent-9 font-mono text-sm font-bold text-white">
-            S
-          </div>
-          <span className="font-semibold">Superpaper</span>
-        </div>
+        <Logo className="gap-3 text-lg" markClassName="h-9" />
         <div className="max-w-xl">
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-accent-10">
             Your data, in its own database
@@ -154,12 +150,7 @@ export function AuthScreen({
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
           {!emailReady && <EmailSetupNotice />}
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <div className="grid size-9 place-items-center rounded-xl bg-accent-9 font-mono text-sm font-bold text-white">
-              S
-            </div>
-            <span className="font-semibold">Superpaper</span>
-          </div>
+          <Logo className="mb-10 gap-3 text-lg lg:hidden" markClassName="h-9" />
           <h2 className="text-2xl font-semibold tracking-tight">
             {sent ? "Check your inbox" : "Welcome back"}
           </h2>
