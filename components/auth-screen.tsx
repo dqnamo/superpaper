@@ -171,7 +171,7 @@ export function AuthScreen({
           </div>
           <ProjectLinks />
         </div>
-        <LandingPreview className="mt-14 ml-12 flex-1" />
+        <LandingPreview className="mt-12 ml-12 flex-1" />
       </section>
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
