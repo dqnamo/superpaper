@@ -132,7 +132,7 @@ export function AuthScreen({
       <section className="hidden border-r border-grayscale-4 p-12 lg:flex lg:flex-col">
         <Logo className="gap-2.5 text-base" markClassName="h-7" />
         <div className="my-auto flex flex-col items-start gap-4">
-          <h1 className="text-sm font-medium">
+          <h1 className="font-medium">
             A portable and flexible database that you can connect to all your
             agents.
           </h1>
