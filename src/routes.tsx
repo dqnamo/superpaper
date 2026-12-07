@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { Spinner } from "@/components/ui/status";
 import { NotFound } from "./pages/not-found";
 import { OAuthAuthorizePage } from "./pages/oauth-authorize";
@@ -48,7 +48,9 @@ const pages: RouteObject[] = [
     ],
   },
   { path: "oauth/authorize", element: <OAuthAuthorizePage /> },
-  { path: "landing", lazy: page(() => import("./pages/landing")) },
+  // The landing page is the root: signed out, it is the sign-in screen
+  // (with the Deploy to Cloudflare button); signed in, the workspace.
+  { path: "landing", element: <Navigate to="/" replace /> },
   // The Playwright harness, only in builds made for e2e tests.
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === "1"
     ? [{ path: "e2e-test", lazy: page(() => import("./pages/e2e-test")) }]
