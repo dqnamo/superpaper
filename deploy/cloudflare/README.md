@@ -12,7 +12,15 @@ www.superpaper.app ──301──▶ superpaper.app (a redirect rule in the zon
 ```
 
 Deploy everything with `pnpm deploy:api` from the repo root: it builds the
-web app into `dist/`, then deploys the Worker with it.
+web app into `dist/`, applies D1 migrations, then deploys the Worker with it.
+
+`wrangler.jsonc` is shared with everyone who deploys their own copy, so
+superpaper.app's own settings live in the dashboard (Worker → Settings) and
+survive deploys (`keep_vars`):
+
+- Variables: `APP_ORIGIN=https://superpaper.app`,
+  `EMAIL_FROM_ADDRESS=login@superpaper.app`, `EMAIL_FROM_NAME=Superpaper`.
+- Custom domains: `superpaper.app` and `api.superpaper.app`.
 
 The web app moved off Vercel (Next.js) onto the Worker on 2026-12-07. To
 roll back, point the `superpaper.app` A records back at Vercel

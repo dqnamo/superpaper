@@ -50,6 +50,34 @@ requests, since apps run the flow from their own origin. The token response
 includes a `user_id` that is stable per person and app, so apps never see
 account ids.
 
+## Deploy your own
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dqnamo/superpaper)
+
+The button copies this repository into your GitHub account and deploys it to
+your Cloudflare account: one Worker with the app, a D1 database, an R2 bucket
+for backups and a Durable Object per person. It asks for one secret,
+`OAUTH_TOKEN_PEPPER` (generate it with `openssl rand -base64 32`, and keep it:
+changing it signs everyone out). Everything here runs on the Workers Free plan.
+
+Sign-in is by emailed code, so finish by setting up email (free for sending to
+your own, verified addresses):
+
+1. Add a domain to Cloudflare, then onboard it under **Email Service → Email
+   Sending**.
+2. On the Free plan, verify the address you'll sign in with under **Email
+   Service → Destination addresses**. (On the Paid plan, codes can go to
+   anyone.)
+3. In **Workers → superpaper-api → Settings → Variables**, add
+   `EMAIL_FROM_ADDRESS`, for example `login@yourdomain.com`.
+
+Until then, the sign-in screen shows these steps. Optionally, add a custom
+domain under **Settings → Domains & Routes**; if the app is reachable at more
+than one URL, set `APP_ORIGIN` to the one OAuth and MCP should use.
+
+Pushes to your copy deploy automatically (Workers Builds), applying any new
+D1 migrations first (`pnpm run deploy`).
+
 ## Local setup
 
 You need Node 24. Everything runs locally under Wrangler; there is no database to install.
@@ -57,18 +85,17 @@ You need Node 24. Everything runs locally under Wrangler; there is no database t
 ```bash
 pnpm install
 printf 'APP_ORIGIN=http://localhost:3000\nOAUTH_TOKEN_PEPPER=%s\nEMAIL_DEV_LOG=1\n' \
-  "$(openssl rand -base64 32)" > workers/api/.dev.vars
-pnpm --filter superpaper-api exec wrangler d1 migrations apply superpaper-control --local
+  "$(openssl rand -base64 32)" > .dev.vars
+pnpm db:migrate:local
 pnpm dev:api                   # the Worker on :8787 (separate terminal)
 pnpm dev                       # the app on :3000; Vite forwards the Worker's paths to :8787
 ```
 
 With `EMAIL_DEV_LOG=1`, sign-in codes are printed in the `pnpm dev:api` log
 instead of being emailed. To try the production setup locally, `pnpm build`
-and open the Worker itself on :8787, which then serves the built app too. In production they go out through the
-`superpaper-email` Worker (`deploy/cloudflare`).
-Deploying, and moving the data over from Postgres, is covered in
-[`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
+and open the Worker itself on :8787, which then serves the built app too.
+Deploying superpaper.app itself, and moving the data over from Postgres, is
+covered in [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
 
 ## Commands
 
@@ -81,7 +108,7 @@ pnpm test:api          # the Worker in workerd: API, OAuth, MCP, sync, and the
                        # browser sync client against a real Durable Object
 pnpm test:e2e          # Playwright desktop and mobile
 pnpm build             # the web app, into dist/
-pnpm deploy:api        # build the app, then deploy the Worker with it
+pnpm deploy:api        # build the app, apply D1 migrations, deploy the Worker
 MCP_ACCESS_TOKEN=... pnpm mcp:smoke # official MCP client smoke test
 SMOKE_SESSION_TOKEN=... pnpm oauth:smoke # OAuth + MCP flow against APP_ORIGIN
 ```

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { auth as defaultAuth } from "@/lib/auth/client";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -11,6 +11,65 @@ export type AuthActions = {
   }) => Promise<unknown>;
 };
 
+const SETUP_GUIDE = "https://github.com/dqnamo/superpaper#deploy-your-own";
+
+/**
+ * Whether this deployment can send sign-in codes yet. A fresh deployment
+ * (e.g. from the Deploy to Cloudflare button) can't until its owner sets up
+ * Email Sending, so the sign-in screen explains how.
+ */
+function useEmailReady() {
+  const [ready, setReady] = useState(true);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/setup")
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((body: { email?: boolean } | undefined) => {
+        if (active && body?.email === false) setReady(false);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+  return ready;
+}
+
+function EmailSetupNotice() {
+  return (
+    <div
+      role="note"
+      className="mb-8 rounded-xl border border-accent-6 bg-accent-2 p-4 text-sm leading-6 text-grayscale-11"
+    >
+      <p className="font-semibold text-grayscale-12">
+        One step left: email for sign-in codes
+      </p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>
+          In Cloudflare, onboard a domain under{" "}
+          <b>Email Service → Email Sending</b>.
+        </li>
+        <li>
+          On the Free plan, verify your own address under{" "}
+          <b>Destination addresses</b>.
+        </li>
+        <li>
+          On this Worker, add the variable <code>EMAIL_FROM_ADDRESS</code>, e.g.{" "}
+          <code>login@yourdomain.com</code>.
+        </li>
+      </ol>
+      <a
+        href={SETUP_GUIDE}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-2 inline-block font-medium text-accent-11 underline underline-offset-2"
+      >
+        Setup guide
+      </a>
+    </div>
+  );
+}
+
 export function AuthScreen({
   auth = defaultAuth,
 }: {
@@ -21,6 +80,7 @@ export function AuthScreen({
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const emailReady = useEmailReady();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -68,6 +128,7 @@ export function AuthScreen({
       </section>
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm">
+          {!emailReady && <EmailSetupNotice />}
           <div className="mb-10 flex items-center gap-3 lg:hidden">
             <div className="grid size-9 place-items-center rounded-xl bg-accent-9 font-mono text-sm font-bold text-white">
               S

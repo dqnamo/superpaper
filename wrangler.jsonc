@@ -1,0 +1,65 @@
+// Superpaper: one Worker serves the web app (static assets from dist/), the
+// API, MCP, OAuth and browser sync, all at one origin. One SQLite-backed
+// Durable Object per person holds their workspace; D1 holds accounts,
+// sessions, API keys and OAuth; R2 keeps nightly backups.
+//
+// This file is the same for everyone who deploys Superpaper, including with
+// the Deploy to Cloudflare button, so it holds nothing specific to one
+// deployment. Set those in the dashboard (Worker → Settings); `keep_vars`
+// stops deploys from clearing them:
+//
+//   APP_ORIGIN          optional. The app's URL, e.g. https://superpaper.app,
+//                       if it is reachable at more than one. Defaults to the
+//                       URL each request arrives at.
+//   EMAIL_FROM_ADDRESS  the sender for sign-in codes, on a domain onboarded
+//                       in Email Service (see README, "Deploy your own").
+//   EMAIL_FROM_NAME     optional, default "Superpaper".
+//   Custom domains      Worker → Settings → Domains & Routes.
+//
+// Secrets: OAUTH_TOKEN_PEPPER (random; asked for when deploying, see
+// .dev.vars.example), and ADMIN_SECRET only while migrating or restoring
+// (deploy/cloudflare/README.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "superpaper-api",
+  "main": "workers/api/src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "keep_vars": true,
+  "durable_objects": {
+    "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "superpaper-control",
+      "database_id": "598bf21b-266e-46d4-b2cc-1a5b5a6535fa",
+      "migrations_dir": "workers/api/migrations"
+    }
+  ],
+  // Any sender on a domain the account has onboarded for Email Sending.
+  "send_email": [{ "name": "EMAIL" }],
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "superpaper-backups" }],
+  // Nightly backups to R2 (workers/api/src/backups.ts).
+  "triggers": { "crons": ["17 3 * * *"] },
+  // The web app (`pnpm build`). The Worker answers its own paths first; any
+  // other path is a file, or index.html for the app's client-side routes.
+  "assets": {
+    "directory": "dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/mcp",
+      "/oauth/register",
+      "/oauth/token",
+      "/oauth/revoke",
+      "/.well-known/*",
+      "/sync",
+      "/admin/*",
+      "/health"
+    ]
+  },
+  "observability": { "enabled": true }
+}

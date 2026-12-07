@@ -1,0 +1,3 @@
+# Secrets for the Worker. Locally, copy this to .dev.vars; when deploying,
+# Cloudflare asks for each one.
+OAUTH_TOKEN_PEPPER= # generate with: openssl rand -base64 32
