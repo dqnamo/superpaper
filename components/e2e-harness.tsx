@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useMemo, useReducer, useRef, useState } from "react";
 import type { DataClient } from "@/lib/data/client";
-import { newId as id } from "@/lib/data/ids";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import { STARTER_SCHEMA } from "@/lib/schema/starter";
-import { parseViewRecord, sortViews, VIEWS_ENTITY } from "@/lib/views/spec";
 import { AppShell } from "./app-shell";
 import { type AuthActions, AuthScreen } from "./auth-screen";
 import { EntityPage } from "./entity-page";
 import { ConsentCard, type ConsentRequest } from "./oauth-consent";
 import { SchemaPage } from "./schema-page";
 import { SettingsPage } from "./settings-page";
-import { ViewPage } from "./view-page";
 import {
   type WorkspaceSession,
   WorkspaceSessionProvider,
@@ -71,43 +68,6 @@ function linkedRecordsFixture(): Record<string, FakeRecord[]> {
       },
     ],
     tags: [],
-  };
-}
-
-const savedViewId = "33333333-3333-4333-8333-333333333333";
-
-function savedViewFixture(): Record<string, FakeRecord[]> {
-  return {
-    [VIEWS_ENTITY]: [
-      {
-        id: savedViewId,
-        name: "Open tasks",
-        slug: "open-tasks",
-        description: "Everything still to do",
-        query: {
-          tasks: {
-            $: {
-              where: { status: "todo" },
-              fields: ["id", "title", "status"],
-            },
-          },
-        },
-      },
-    ],
-    tasks: [
-      {
-        id: "44444444-4444-4444-8444-444444444444",
-        title: "Still open",
-        status: "todo",
-        tags: [],
-      },
-      {
-        id: "55555555-5555-4555-8555-555555555555",
-        title: "Already finished",
-        status: "done",
-        tags: [],
-      },
-    ],
   };
 }
 
@@ -177,27 +137,6 @@ function fakeDataClient(
       refresh();
       return {};
     },
-    useViews() {
-      const views = sortViews(
-        (records.current[VIEWS_ENTITY] ?? []).map((row) =>
-          parseViewRecord(row),
-        ),
-      );
-      return { views, isLoading: false };
-    },
-    saveView: async (view: FakeRecord) => {
-      const rows = (records.current[VIEWS_ENTITY] ?? []).filter(
-        (row) => row.id !== view.id,
-      );
-      records.current[VIEWS_ENTITY] = [...rows, { ...view }];
-      refresh();
-    },
-    deleteView: async (viewId: string) => {
-      records.current[VIEWS_ENTITY] = (
-        records.current[VIEWS_ENTITY] ?? []
-      ).filter((row) => row.id !== viewId);
-      refresh();
-    },
     useQuery: (query: Record<string, any> | null) => {
       const data = Object.fromEntries(
         Object.entries(query ?? {}).map(([entity, definition]) => {
@@ -253,25 +192,19 @@ export function E2EHarness({
   entity,
   queryError = false,
   seedRelations = false,
-  viewSlug = "open-tasks",
   redirect = "web",
 }: {
-  view: "auth" | "schema" | "entity" | "settings" | "view" | "consent";
+  view: "auth" | "schema" | "entity" | "settings" | "consent";
   entity?: string;
   queryError?: boolean;
   seedRelations?: boolean;
-  viewSlug?: string;
   redirect?: string;
 }) {
   const [schema, setSchema] = useState<SchemaSpec>(() =>
     structuredClone(STARTER_SCHEMA),
   );
   const records = useRef<Record<string, FakeRecord[]>>(
-    view === "view"
-      ? savedViewFixture()
-      : seedRelations
-        ? linkedRecordsFixture()
-        : {},
+    seedRelations ? linkedRecordsFixture() : {},
   );
   const [, refresh] = useReducer((value) => value + 1, 0);
   const dataClient = useMemo(
@@ -324,7 +257,6 @@ export function E2EHarness({
             dataClient={dataClient}
           />
         )}
-        {view === "view" && <ViewPage slug={viewSlug} />}
       </AppShell>
     </WorkspaceSessionProvider>
   );

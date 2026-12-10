@@ -107,45 +107,6 @@ test("deep-links relationships and highlights the target row", async ({
   );
 });
 
-test("renders a saved SuperQL view with its query applied", async ({
-  page,
-}, testInfo) => {
-  await page.goto("/e2e-test?view=view");
-
-  await expect(page.getByRole("heading", { name: "Open tasks" })).toBeVisible();
-  await expect(page.getByText("Everything still to do")).toBeVisible();
-
-  // The stored query filters status = todo, so the finished task is excluded.
-  await expect(page.getByRole("cell", { name: "Still open" })).toBeVisible();
-  await expect(
-    page.getByRole("cell", { name: "Already finished" }),
-  ).toBeHidden();
-
-  // SuperQL fields determine the visible table columns.
-  await expect(page.getByRole("columnheader", { name: "title" })).toBeVisible();
-  await expect(
-    page.getByRole("columnheader", { name: "status" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("columnheader", { name: "details" }),
-  ).toBeHidden();
-
-  await expect(page.getByRole("button", { name: "Edit view" })).toBeVisible();
-
-  if (testInfo.project.name === "mobile") {
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  }
-  await expect(page.getByRole("link", { name: "Open tasks" })).toHaveAttribute(
-    "href",
-    "/views/open-tasks",
-  );
-});
-
-test("explains an unknown view slug", async ({ page }) => {
-  await page.goto("/e2e-test?view=view&slug=not-a-view");
-  await expect(page.getByText("View not found")).toBeVisible();
-});
-
 test("respects reduced motion and renders API errors", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/e2e-test?view=entity&entity=notes&error=1");

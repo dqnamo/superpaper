@@ -41,7 +41,6 @@ const pages: RouteObject[] = [
     children: [
       { index: true, lazy: page(() => import("./pages/home")) },
       { path: "entities/:entity", lazy: page(() => import("./pages/entity")) },
-      { path: "views/:view", lazy: page(() => import("./pages/view")) },
       { path: "schema", lazy: page(() => import("./pages/schema")) },
       { path: "settings", lazy: page(() => import("./pages/settings")) },
       { path: "history", lazy: page(() => import("./pages/history")) },
