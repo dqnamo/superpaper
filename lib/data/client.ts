@@ -3,15 +3,12 @@
 import { useMemo } from "react";
 import type { SchemaSpec } from "@/lib/schema/spec";
 import type { MutationResult, SyncClient } from "@/lib/sync/client";
-import type { SaveViewArgs } from "@/lib/sync/mutators";
-import { parseViewRecord, sortViews, type ViewSpec } from "@/lib/views/spec";
 import { type Dataset, evaluateQuery } from "./engine";
 import { normalizeDataQuery, type QueryObject } from "./query";
 import {
   chunksToOperations,
   type TxBuilders,
   type TxChunk,
-  toJson,
   transactionBuilder,
 } from "./tx";
 
@@ -51,9 +48,6 @@ export type DataClient = {
   queryOnce(query: Record<string, unknown>): Promise<{ data: unknown }>;
   transact(chunks: TxChunk | TxChunk[]): Promise<void>;
   tx: TxBuilders;
-  useViews(): { views: ViewSpec[]; isLoading: boolean };
-  saveView(view: SaveViewArgs): Promise<void>;
-  deleteView(id: string): Promise<void>;
 };
 
 export type WorkspaceData = {
@@ -102,21 +96,5 @@ export function createDataClient(
       await settle(sync.mutate("data.transact", { operations }), onServerError);
     },
     tx: transactionBuilder(),
-    useViews() {
-      const data = useWorkspaceData();
-      return useMemo(
-        () => ({
-          views: sortViews(data.views.map(parseViewRecord)),
-          isLoading: data.isLoading && data.views.length === 0,
-        }),
-        [data],
-      );
-    },
-    async saveView(view) {
-      await settle(sync.mutate("views.save", toJson(view)), onServerError);
-    },
-    async deleteView(id) {
-      await settle(sync.mutate("views.delete", { id }), onServerError);
-    },
   };
 }

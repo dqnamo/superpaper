@@ -4,18 +4,14 @@ import {
   DatabaseIcon,
   ListIcon,
   PlugsConnectedIcon,
-  PlusIcon,
   SignOutIcon,
-  SlidersHorizontalIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { auth } from "@/lib/auth/client";
-import { useViews } from "@/lib/views/client";
 import { Logo } from "./logo";
-import { ViewDialog } from "./view-dialog";
 import { useWorkspace } from "./workspace-provider";
 
 function NavLink({
@@ -75,23 +71,15 @@ function SectionLabel({
  * highlights the active link.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, schema, dataClient } = useWorkspace();
-  const { views } = useViews(dataClient);
+  const { user, schema } = useWorkspace();
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [creatingView, setCreatingView] = useState(false);
 
   const entityHref = (name: string) => `/entities/${encodeURIComponent(name)}`;
-  const viewHref = (slug: string) => `/views/${encodeURIComponent(slug)}`;
   const activeEntity = pathname.startsWith("/entities/")
     ? decodeURIComponent(pathname.slice("/entities/".length))
     : undefined;
-  const activeViewSlug = pathname.startsWith("/views/")
-    ? decodeURIComponent(pathname.slice("/views/".length))
-    : undefined;
-  const activeView = views.find((view) => view.slug === activeViewSlug);
   const mobileTitle =
-    activeView?.name ??
     activeEntity ??
     (pathname === "/schema"
       ? "schema"
@@ -138,42 +126,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="capitalize">{item.name}</span>
           </NavLink>
         ))}
-        <SectionLabel
-          className="mt-6"
-          action={
-            <button
-              type="button"
-              aria-label="New view"
-              title="New view"
-              onClick={() => {
-                closeDrawer();
-                setCreatingView(true);
-              }}
-              className="rounded-md p-1 text-grayscale-9 outline-none hover:bg-grayscale-3 hover:text-grayscale-12 focus-visible:ring-2 focus-visible:ring-accent-8"
-            >
-              <PlusIcon size={14} />
-            </button>
-          }
-        >
-          Views
-        </SectionLabel>
-        {views.length === 0 ? (
-          <p className="px-2.5 py-1 text-xs text-grayscale-9">
-            Save a filtered query as a view.
-          </p>
-        ) : (
-          views.map((view) => (
-            <NavLink
-              key={view.id}
-              href={viewHref(view.slug)}
-              active={activeViewSlug === view.slug}
-              icon={<SlidersHorizontalIcon size={16} />}
-              onNavigate={closeDrawer}
-            >
-              {view.name}
-            </NavLink>
-          ))
-        )}
       </nav>
       <div className="border-t border-grayscale-4 p-2">
         <NavLink
@@ -249,16 +201,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
         <main className="min-w-0">{children}</main>
       </div>
-      {creatingView && (
-        <ViewDialog
-          open
-          schema={schema}
-          dataClient={dataClient}
-          existingViews={views}
-          defaultEntity={activeEntity ?? schema.entities[0]?.name}
-          onClose={() => setCreatingView(false)}
-        />
-      )}
     </div>
   );
 }

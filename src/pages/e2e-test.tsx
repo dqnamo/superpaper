@@ -1,14 +1,13 @@
 import { useSearchParams } from "react-router";
 import { E2EHarness } from "@/components/e2e-harness";
 
-type View = "auth" | "schema" | "entity" | "settings" | "view" | "consent";
+type View = "auth" | "schema" | "entity" | "settings" | "consent";
 
 const views = new Set<string>([
   "auth",
   "schema",
   "entity",
   "settings",
-  "view",
   "consent",
 ]);
 
@@ -23,7 +22,6 @@ export default function E2EPage() {
       entity={params.get("entity") ?? "notes"}
       queryError={params.get("error") === "1"}
       seedRelations={params.get("relations") === "1"}
-      viewSlug={params.get("slug") ?? undefined}
       redirect={params.get("redirect") ?? undefined}
     />
   );

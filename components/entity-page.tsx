@@ -8,9 +8,8 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { cn } from "@/helpers/classname-helper";
 import type { DataClient } from "@/lib/data/client";
 import { newId as id } from "@/lib/data/ids";
 import { combineClauses } from "@/lib/schema/filters";
@@ -20,7 +19,6 @@ import type {
   LinkSpec,
   SchemaSpec,
 } from "@/lib/schema/spec";
-import type { QueryTemplate, ViewSpec } from "@/lib/views/spec";
 import { Button, ButtonLink } from "./ui/button";
 import { AlertDialog, Dialog } from "./ui/dialog";
 import { Field } from "./ui/field";
@@ -65,9 +63,6 @@ export function EntityPage({
   entity,
   schema,
   dataClient,
-  view,
-  viewQuery,
-  viewActions,
   onUndoDelete,
 }: {
   /** Brings back a record deleted here; shows an Undo toast when set. */
@@ -75,11 +70,6 @@ export function EntityPage({
   entity: EntitySpec;
   schema: SchemaSpec;
   dataClient: DataClient;
-  /** When set, the entity is filtered and sorted by this saved view. */
-  view?: ViewSpec;
-  /** Resolved parameterized SuperQL for a saved view. */
-  viewQuery?: QueryTemplate;
-  viewActions?: ReactNode;
 }) {
   const [mutationError, setMutationError] = useState("");
   const [deleted, setDeleted] = useState<{ id: string; at: number }>();
@@ -101,21 +91,8 @@ export function EntityPage({
     () => relationInfo(schema, entity.name),
     [entity.name, schema],
   );
-  const viewDefinition = viewQuery?.[entity.name] as
-    | Record<string, unknown>
-    | undefined;
-  const viewOptions = viewDefinition?.$ as Record<string, unknown> | undefined;
-  const pageSize =
-    typeof viewOptions?.limit === "number" ? viewOptions.limit : 50;
-  const viewOffset =
-    typeof viewOptions?.offset === "number" ? viewOptions.offset : 0;
-  const visibleFields = useMemo(() => {
-    const fields = viewOptions?.fields;
-    if (!Array.isArray(fields) || fields.length === 0) return entity.fields;
-    const chosen = new Set(fields);
-    const picked = entity.fields.filter((field) => chosen.has(field.name));
-    return picked.length > 0 ? picked : entity.fields;
-  }, [entity.fields, viewOptions?.fields]);
+  const pageSize = 50;
+  const visibleFields = entity.fields;
   const query = useMemo(() => {
     const relationQueries = Object.fromEntries(
       relations.map((relation) => [relation.label, {}]),
@@ -128,16 +105,9 @@ export function EntityPage({
         },
       };
     }
-    const options: Record<string, unknown> = {
-      ...(viewOptions ?? {}),
-      limit: pageSize,
-      offset: viewOffset + offset,
-    };
+    const options: Record<string, unknown> = { limit: pageSize, offset };
     if (sort) options.order = { [sort.field]: sort.direction };
     const clauses: Record<string, unknown>[] = [];
-    if (viewOptions?.where) {
-      clauses.push(viewOptions.where as Record<string, unknown>);
-    }
     if (filterField && filterValue) {
       const field = entity.fields.find((item) => item.name === filterField);
       let value: unknown = filterValue;
@@ -151,14 +121,9 @@ export function EntityPage({
     }
     const where = combineClauses(clauses);
     if (where) options.where = where;
-    else delete options.where;
-    const nestedViewQuery = Object.fromEntries(
-      Object.entries(viewDefinition ?? {}).filter(([key]) => key !== "$"),
-    );
     return {
       [entity.name]: {
         ...relationQueries,
-        ...nestedViewQuery,
         $: options,
       },
     };
@@ -168,12 +133,8 @@ export function EntityPage({
     filterValue,
     highlightedRecordId,
     offset,
-    pageSize,
     relations,
     sort,
-    viewDefinition,
-    viewOffset,
-    viewOptions,
   ]);
   const result = dataClient.useQuery(query);
   const records =
@@ -195,33 +156,8 @@ export function EntityPage({
     centeredRecordId.current = highlightedRecordId;
   }, [highlightedRecordId, records]);
 
-  async function editRecord(record: RecordValue) {
-    if (!Array.isArray(viewOptions?.fields)) {
-      setEditing(record);
-      return;
-    }
-    try {
-      setMutationError("");
-      const relationQueries = Object.fromEntries(
-        relations.map((relation) => [relation.label, {}]),
-      );
-      const response = await dataClient.queryOnce({
-        [entity.name]: {
-          $: { where: { id: record.id }, limit: 1 },
-          ...relationQueries,
-        },
-      } as never);
-      const fullRecord = (response.data as Record<string, RecordValue[]>)[
-        entity.name
-      ]?.[0];
-      setEditing(fullRecord ?? record);
-    } catch (caught) {
-      setMutationError(
-        caught instanceof Error
-          ? caught.message
-          : "Could not load the complete record.",
-      );
-    }
+  function editRecord(record: RecordValue) {
+    setEditing(record);
   }
 
   async function remove() {
@@ -267,23 +203,12 @@ export function EntityPage({
     <div className="flex min-h-screen flex-col md:min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-grayscale-4 px-5 py-5 md:px-8">
         <div className="min-w-0">
-          <p className="font-mono text-xs text-accent-10">
-            {view ? `VIEW · ${entity.name.toUpperCase()}` : "ENTITY"}
-          </p>
-          <h1
-            className={cn(
-              "mt-1 truncate text-2xl font-semibold tracking-tight",
-              !view && "capitalize",
-            )}
-          >
-            {view ? view.name : entity.name}
+          <p className="font-mono text-xs text-accent-10">ENTITY</p>
+          <h1 className="mt-1 truncate text-2xl font-semibold capitalize tracking-tight">
+            {entity.name}
           </h1>
-          {view?.description && (
-            <p className="mt-1 text-sm text-grayscale-10">{view.description}</p>
-          )}
         </div>
         <div className="flex items-center gap-2">
-          {viewActions}
           <Button onClick={() => setEditing(null)}>
             <PlusIcon size={15} />
             New record
@@ -378,16 +303,12 @@ export function EntityPage({
               <h2 className="mt-3 text-sm font-semibold">
                 {highlightedRecordId
                   ? "Linked record not found"
-                  : view
-                    ? "No records match this view"
-                    : `No ${entity.name} yet`}
+                  : `No ${entity.name} yet`}
               </h2>
               <p className="mt-1 text-sm text-grayscale-10">
                 {highlightedRecordId
                   ? "It may have been deleted or the relationship may have changed."
-                  : view
-                    ? "Adjust the view's filters, or add a record that matches them."
-                    : "Create the first record, or adjust the filter."}
+                  : "Create the first record, or adjust the filter."}
               </p>
               {highlightedRecordId ? (
                 <ButtonLink
@@ -503,7 +424,7 @@ export function EntityPage({
                       <Button
                         variant="ghost"
                         aria-label={`Edit ${record.id}`}
-                        onClick={() => void editRecord(record)}
+                        onClick={() => editRecord(record)}
                       >
                         <NotePencilIcon size={14} />
                       </Button>
@@ -526,7 +447,7 @@ export function EntityPage({
         <span>
           {highlightedRecordId
             ? "Linked record"
-            : `${viewOffset + offset + 1}–${viewOffset + offset + records.length}`}
+            : `${offset + 1}–${offset + records.length}`}
         </span>
         {!highlightedRecordId && (
           <div className="flex gap-1">
