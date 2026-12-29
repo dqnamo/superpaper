@@ -130,8 +130,12 @@ init({
 - The whole workspace is synced to the browser. That's fast at personal
   scale, and it means any app someone approves can read all of their
   records, so ask only for the scopes you need.
-- Access tokens last an hour, and the SDK refreshes them by itself. Revoking
-  an app stops new connections straight away. A connection that is already
-  open keeps working until its token expires.
+- Access tokens last an hour, and the SDK refreshes them by itself.
+- People allow your app once. Signing in again after signing out doesn't ask
+  again, unless you ask for more scopes. That is per OAuth client, and an app
+  without a `clientId` registers one in each browser, so set a fixed
+  `clientId` to be asked once across devices.
+- Disconnecting the app in Superpaper's Settings signs it out everywhere
+  straight away.
 - The SDK doesn't change the schema yet. Create entities in Superpaper's
   schema builder or over MCP.

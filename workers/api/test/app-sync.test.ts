@@ -234,6 +234,25 @@ describe("Sync with an app's OAuth token", () => {
     expect(notes.body.records).toEqual([]);
   });
 
+  it("closes an app's sockets when it is disconnected, and only its own", async () => {
+    const app = await appTokens();
+    const other = await appTokens(undefined, SYNC, app.session);
+    const socket = await TestSocket.open(app.access);
+    const bystander = await TestSocket.open(other.access);
+    await socket.hello(0, ["app-tab"]);
+    await bystander.hello(0, ["app-tab"]);
+    const { status } = await api(`/api/connected-apps/${app.clientId}`, {
+      method: "DELETE",
+      token: app.session,
+    });
+    expect(status).toBe(200);
+    expect(await socket.closed).toBe(4401);
+    expect((await TestSocket.upgrade(app.access)).status).toBe(401);
+    bystander.send(pushNote(1, "Still here"));
+    expect((await bystander.sync()).at(-1)?.lmids["app-tab"]).toBe(1);
+    bystander.close();
+  });
+
   it("lets SyncClient refresh an expired token and carry on", {
     timeout: 20_000,
   }, async () => {

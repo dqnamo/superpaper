@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { pkceChallenge } from "@/lib/oauth/core";
-import { api, connectMcp, signIn } from "./helpers";
+import { api, connectMcp, createApiKey, signIn } from "./helpers";
 
 const REDIRECT = "https://client.example/callback";
 const RESOURCE = "https://superpaper.test/mcp";
@@ -247,5 +247,160 @@ describe("OAuth", () => {
     expect(
       rows.results.some((row) => row.token_hash === tokens.access_token),
     ).toBe(false);
+  });
+});
+
+describe("remembered approvals", () => {
+  const resume = (
+    session: string | undefined,
+    clientId: string,
+    change: Record<string, string> = {},
+  ) =>
+    api<{ redirect: string | null }>("/api/oauth/authorize/resume", {
+      method: "POST",
+      token: session,
+      body: { ...authorizeParams(clientId), ...change },
+    });
+  const connectedApps = async (session: string) =>
+    (await api("/api/connected-apps", { token: session })).body.apps;
+
+  it("asks the first time, then not again, even after signing out", async () => {
+    const { token } = await signIn();
+    const clientId = await register();
+    expect((await resume(token, clientId)).body.redirect).toBeNull();
+    const first = await authorize(token, clientId);
+    const { body: tokens } = await exchange(
+      clientId,
+      first.searchParams.get("code") ?? "",
+    );
+    await api("/oauth/revoke", {
+      method: "POST",
+      body: form({ token: tokens.refresh_token }),
+    });
+    expect((await refresh(clientId, tokens.refresh_token)).status).toBe(400);
+
+    const redirect = new URL(
+      (await resume(token, clientId)).body.redirect ?? "",
+    );
+    expect(redirect.origin + redirect.pathname).toBe(REDIRECT);
+    expect(redirect.searchParams.get("state")).toBe("abc");
+    const again = await exchange(
+      clientId,
+      redirect.searchParams.get("code") ?? "",
+    );
+    expect(again.status).toBe(200);
+    const grants = await env.DB.prepare(
+      "select count(*) as n from oauth_grants where client_id = ?",
+    )
+      .bind(clientId)
+      .first<{ n: number }>();
+    expect(grants?.n).toBe(1);
+  });
+
+  it("asks when anything about the request is new", async () => {
+    const { token } = await signIn();
+    const other = await signIn();
+    const { body: client } = await api("/oauth/register", {
+      method: "POST",
+      body: { redirect_uris: [REDIRECT, "https://client.example/other"] },
+    });
+    const clientId = client.client_id;
+    await authorize(token, clientId);
+    const changes: Record<string, string>[] = [
+      { scope: "schema:read data:read data:write" },
+      { redirect_uri: "https://client.example/other" },
+      { resource: "https://superpaper.test/sync" },
+    ];
+    for (const change of changes) {
+      expect((await resume(token, clientId, change)).body.redirect).toBeNull();
+    }
+    expect((await resume(other.token, clientId)).body.redirect).toBeNull();
+    expect((await resume(token, await register())).body.redirect).toBeNull();
+    expect((await resume(undefined, clientId)).status).toBe(401);
+    // Less access than before was already allowed.
+    expect(
+      (await resume(token, clientId, { scope: "data:read" })).body.redirect,
+    ).toBeTruthy();
+  });
+
+  it("always asks for apps on the person's own device", async () => {
+    const { token } = await signIn();
+    for (const redirectUri of [
+      "http://127.0.0.1:49152/callback",
+      "cursor://auth/callback",
+    ]) {
+      const { body: client } = await api("/oauth/register", {
+        method: "POST",
+        body: { redirect_uris: [redirectUri] },
+      });
+      const change = { redirect_uri: redirectUri };
+      await api("/api/oauth/authorize", {
+        method: "POST",
+        token,
+        body: {
+          ...authorizeParams(client.client_id),
+          ...change,
+          approved: true,
+        },
+      });
+      expect(
+        (await resume(token, client.client_id, change)).body.redirect,
+      ).toBeNull();
+      // Not signed in and not remembered, so there is nothing to disconnect.
+      expect(await connectedApps(token)).toEqual([]);
+    }
+  });
+
+  it("asks once more about approvals from before they were remembered", async () => {
+    const { token } = await signIn();
+    const clientId = await register();
+    await authorize(token, clientId);
+    await env.DB.prepare(
+      "update oauth_grants set redirect_uri = null where client_id = ?",
+    )
+      .bind(clientId)
+      .run();
+    expect((await resume(token, clientId)).body.redirect).toBeNull();
+  });
+
+  it("lists connected apps, and disconnecting one ends all its access", async () => {
+    const { clientId, tokens, session } = await tokensFor();
+    const redirect = await authorize(session, clientId);
+    expect(await connectedApps(session)).toEqual([
+      {
+        clientId,
+        name: "Test client",
+        destination: { kind: "web", host: "client.example" },
+        scopes: ["schema:read", "data:read"],
+        connectedAt: expect.any(String),
+        lastUsedAt: expect.any(String),
+      },
+    ]);
+
+    // Nobody else can see it or disconnect it.
+    const other = await signIn();
+    expect(await connectedApps(other.token)).toEqual([]);
+    const path = `/api/connected-apps/${clientId}`;
+    expect(
+      (await api(path, { method: "DELETE", token: other.token })).status,
+    ).toBe(404);
+    await connectMcp(tokens.access_token);
+
+    expect((await api(path, { method: "DELETE", token: session })).status).toBe(
+      200,
+    );
+    expect(await connectedApps(session)).toEqual([]);
+    await expect(connectMcp(tokens.access_token)).rejects.toThrow();
+    expect((await refresh(clientId, tokens.refresh_token)).status).toBe(400);
+    const unused = redirect.searchParams.get("code") ?? "";
+    expect((await exchange(clientId, unused)).status).toBe(400);
+    expect((await resume(session, clientId)).body.redirect).toBeNull();
+  });
+
+  it("doesn't let an API key see or disconnect apps", async () => {
+    const { token } = await signIn();
+    const key = await createApiKey(token);
+    expect((await api("/api/connected-apps", { token: key })).status).toBe(401);
+    expect((await resume(key, await register())).status).toBe(401);
   });
 });

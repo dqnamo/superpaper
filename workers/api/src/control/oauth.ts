@@ -6,6 +6,7 @@ import {
 import { SUPERPAPER_API_KEY_SCOPES } from "@/lib/api-keys/core";
 import { HttpError } from "@/lib/errors";
 import {
+  isRememberableRedirect,
   isScopeSubset,
   type OAuthScope,
   parseScopes,
@@ -192,6 +193,44 @@ export async function describeAuthorizationRequest(
   };
 }
 
+/**
+ * Whether this person already allowed this app the same access, at the same
+ * address. Signing out of the app keeps that; disconnecting it in Settings
+ * doesn't.
+ */
+async function isRemembered(
+  env: Env,
+  userId: string,
+  clientId: string,
+  request: Awaited<ReturnType<typeof describeAuthorizationRequest>>,
+) {
+  if (!isRememberableRedirect(request.redirectUri)) return false;
+  const { results } = await env.DB.prepare(
+    `select scopes from oauth_grants
+     where user_id = ? and client_id = ? and resource = ? and redirect_uri = ?
+       and revoked_at is null`,
+  )
+    .bind(userId, clientId, request.resource, request.redirectUri)
+    .all<{ scopes: string }>();
+  return results.some((grant) =>
+    isScopeSubset(request.scopes, storedScopes(grant.scopes)),
+  );
+}
+
+/**
+ * Finishes the request without asking, if this person allowed it before.
+ * Null means the consent screen has to ask.
+ */
+export async function resumeAuthorization(
+  env: Env,
+  userId: string,
+  input: AuthorizationRequest & { state?: string },
+) {
+  const request = await describeAuthorizationRequest(env, input);
+  if (!(await isRemembered(env, userId, input.clientId, request))) return null;
+  return finishAuthorization(env, userId, { ...input, approved: true });
+}
+
 export async function finishAuthorization(
   env: Env,
   userId: string,
@@ -206,17 +245,7 @@ export async function finishAuthorization(
   }
   const code = randomToken(32);
   const now = Date.now();
-  await env.DB.batch([
-    env.DB.prepare(
-      "insert into oauth_grants (id, user_id, client_id, scopes, resource, created_at) values (?, ?, ?, ?, ?, ?)",
-    ).bind(
-      crypto.randomUUID(),
-      userId,
-      input.clientId,
-      JSON.stringify(request.scopes),
-      request.resource,
-      now,
-    ),
+  const statements = [
     env.DB.prepare(
       `insert into oauth_codes (id, code_hash, user_id, client_id, redirect_uri,
          scopes, code_challenge, resource, expires_at, created_at)
@@ -233,7 +262,25 @@ export async function finishAuthorization(
       now + CODE_TTL,
       now,
     ),
-  ]);
+  ];
+  if (!(await isRemembered(env, userId, input.clientId, request))) {
+    statements.push(
+      env.DB.prepare(
+        `insert into oauth_grants (id, user_id, client_id, scopes, resource,
+           redirect_uri, created_at)
+         values (?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        crypto.randomUUID(),
+        userId,
+        input.clientId,
+        JSON.stringify(request.scopes),
+        request.resource,
+        request.redirectUri,
+        now,
+      ),
+    );
+  }
+  await env.DB.batch(statements);
   redirect.searchParams.set("code", code);
   if (input.state) redirect.searchParams.set("state", input.state);
   return redirect.toString();
@@ -368,12 +415,6 @@ function revokeFamily(env: Env, familyId: string, now: number) {
   ).bind(now, familyId);
 }
 
-function revokeGrants(env: Env, userId: string, clientId: string, now: number) {
-  return env.DB.prepare(
-    "update oauth_grants set revoked_at = ? where user_id = ? and client_id = ? and revoked_at is null",
-  ).bind(now, userId, clientId);
-}
-
 export async function rotateRefreshToken(
   env: Env,
   input: {
@@ -450,29 +491,24 @@ export async function rotateRefreshToken(
   });
 }
 
+/**
+ * Signs an app out: this token stops working, and so does the session it
+ * belongs to if it's a refresh token. The person's approval stays, so signing
+ * in again doesn't ask. `disconnectApp` is what takes that away.
+ */
 export async function revokeToken(env: Env, token: string) {
   const hash = tokenHash(env, token);
   const now = Date.now();
-  const access = await env.DB.prepare(
-    `update oauth_access_tokens set revoked_at = coalesce(revoked_at, ?)
-     where token_hash = ? returning user_id, client_id`,
-  )
-    .bind(now, hash)
-    .first<{ user_id: string; client_id: string }>();
-  const refresh = await env.DB.prepare(
-    "select family_id, user_id, client_id from oauth_refresh_tokens where token_hash = ? limit 1",
-  )
-    .bind(hash)
-    .first<{ family_id: string; user_id: string; client_id: string }>();
-  const statements: D1PreparedStatement[] = [];
-  if (access) {
-    statements.push(revokeGrants(env, access.user_id, access.client_id, now));
-  }
-  if (refresh) {
-    statements.push(revokeFamily(env, refresh.family_id, now));
-    statements.push(revokeGrants(env, refresh.user_id, refresh.client_id, now));
-  }
-  if (statements.length) await env.DB.batch(statements);
+  await env.DB.batch([
+    env.DB.prepare(
+      "update oauth_access_tokens set revoked_at = coalesce(revoked_at, ?) where token_hash = ?",
+    ).bind(now, hash),
+    env.DB.prepare(
+      `update oauth_refresh_tokens set revoked_at = ?
+       where revoked_at is null and family_id =
+         (select family_id from oauth_refresh_tokens where token_hash = ?)`,
+    ).bind(now, hash),
+  ]);
 }
 
 /** Resolves an MCP bearer token: a `pp_` API key or an OAuth access token. */

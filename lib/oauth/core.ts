@@ -84,6 +84,17 @@ export function describeRedirectTarget(redirectUri: string): RedirectTarget {
   return { kind: "web", host: uri.host };
 }
 
+/**
+ * Whether an approval for this address can be remembered. Only the site at an
+ * https address can receive a code sent there. Any program on the computer
+ * can listen on a loopback port or claim an app scheme, so those are asked
+ * for every time.
+ */
+export function isRememberableRedirect(redirectUri: string): boolean {
+  const uri = new URL(redirectUri);
+  return uri.protocol === "https:" && !isLoopbackHost(uri.hostname);
+}
+
 export function pkceChallenge(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
 }
