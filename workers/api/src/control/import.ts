@@ -40,6 +40,7 @@ const TABLES = {
     "resource",
     "created_at",
     "revoked_at",
+    "redirect_uri",
   ],
   oauth_access_tokens: [
     "id",

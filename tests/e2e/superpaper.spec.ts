@@ -151,6 +151,50 @@ test("shows who is asking for access and where approval sends the code", async (
   await expect(page.getByText("cursor://")).toBeVisible();
 });
 
+test("lists connected apps and disconnects one", async ({ page }) => {
+  let disconnected: string | undefined;
+  await page.route("**/api/api-keys", (route) =>
+    route.fulfill({ json: { apiKeys: [] } }),
+  );
+  await page.route("**/api/connected-apps", (route) =>
+    route.fulfill({
+      json: {
+        apps: [
+          {
+            clientId: "tasks",
+            name: "Tasks",
+            destination: { kind: "web", host: "tasks.example" },
+            scopes: ["schema:read", "data:read", "data:write"],
+            connectedAt: "2026-12-01T10:00:00.000Z",
+          },
+          {
+            clientId: "agent",
+            name: "Claude Code",
+            destination: { kind: "loopback", host: "localhost:33418" },
+            scopes: ["data:read"],
+            connectedAt: "2026-12-01T10:00:00.000Z",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/connected-apps/*", async (route) => {
+    disconnected = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
+    await route.fulfill({ json: { disconnected: true } });
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await page.goto("/e2e-test?view=settings");
+  await expect(
+    page.getByText(/tasks\.example · Can change records/),
+  ).toBeVisible();
+  await expect(page.getByText(/On a computer · Read only/)).toBeVisible();
+  await page.getByRole("button", { name: "Disconnect Tasks" }).click();
+  await expect(page.getByText(/tasks\.example/)).toHaveCount(0);
+  await expect(page.getByText("Claude Code")).toBeVisible();
+  expect(disconnected).toBe("DELETE /api/connected-apps/tasks");
+});
+
 test("deletes the account only after the email address is typed", async ({
   page,
 }) => {

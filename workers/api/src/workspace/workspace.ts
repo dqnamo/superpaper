@@ -813,6 +813,19 @@ export class Workspace extends DurableObject<Env> {
     });
   }
 
+  /** Disconnecting an app: close the sockets it has open. */
+  async closeApp(clientId: string) {
+    for (const socket of this.ctx.getWebSockets()) {
+      const state = socket.deserializeAttachment() as SocketState | null;
+      if (state?.actor?.type !== "app" || state.actor.id !== clientId) continue;
+      try {
+        socket.close(TOKEN_EXPIRED, "Disconnected");
+      } catch {
+        // Already closing.
+      }
+    }
+  }
+
   /** Deleting the account: close every browser and drop the database. */
   async destroy() {
     for (const socket of this.ctx.getWebSockets()) {

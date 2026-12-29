@@ -7,7 +7,7 @@ import {
   LockKeyIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
 import { auth } from "@/lib/auth/client";
 import type { OAuthScope, RedirectTarget } from "@/lib/oauth/core";
@@ -59,8 +59,32 @@ export function OAuthConsent({
   const session = auth.useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The consent screen waits until Superpaper says it has to ask.
+  const [asking, setAsking] = useState(false);
+  const token = session.user?.token;
+  const key = JSON.stringify(params);
 
-  if (session.isLoading)
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    setAsking(false);
+    apiRequest<{ redirect: string | null }>(
+      token,
+      "/api/oauth/authorize/resume",
+      { method: "POST", body: key },
+    )
+      .catch(() => ({ redirect: null }))
+      .then(({ redirect }) => {
+        if (!active) return;
+        if (redirect) window.location.replace(redirect);
+        else setAsking(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, key]);
+
+  if (session.isLoading || (session.user && !asking))
     return (
       <main className="grid min-h-screen place-items-center">
         <Spinner />
@@ -163,8 +187,8 @@ export function ConsentCard({
           <div className="mt-4 flex gap-3 rounded-lg bg-grayscale-3 p-3 text-xs leading-5 text-grayscale-10">
             <LockKeyIcon className="mt-0.5 shrink-0" size={15} />
             <span>
-              Your sign-in is never shared with the app. You can revoke this
-              connection at any time.
+              Your sign-in is never shared with the app. You can disconnect it
+              at any time in Settings.
             </span>
           </div>
           {error && <p className="mt-4 text-sm text-red-10">{error}</p>}

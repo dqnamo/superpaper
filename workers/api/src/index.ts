@@ -15,6 +15,7 @@ import {
   verifySessionToken,
   verifySignInCode,
 } from "./control/auth";
+import { disconnectApp, listConnectedApps } from "./control/connected-apps";
 import { emailConfigured } from "./control/email";
 import {
   errorResponse,
@@ -30,6 +31,7 @@ import {
   exchangeAuthorizationCode,
   finishAuthorization,
   registerOAuthClient,
+  resumeAuthorization,
   revokeToken,
   rotateRefreshToken,
   verifyMcpAccessToken,
@@ -372,6 +374,37 @@ route("POST", "/api/oauth/authorize", async (request, env) => {
   });
   return json({ redirect });
 });
+
+/**
+ * Skips the consent screen for an app this person already allowed. Answers
+ * { redirect: null } when the screen has to ask.
+ */
+route("POST", "/api/oauth/authorize/resume", async (request, env) => {
+  const user = await requireUser(env, request);
+  const redirect = await resumeAuthorization(
+    env,
+    user.id,
+    authorizationParams(await readJson(request)),
+  );
+  return json({ redirect });
+});
+
+route("GET", "/api/connected-apps", async (request, env) => {
+  const user = await requireUser(env, request);
+  return json({ apps: await listConnectedApps(env, user.id) });
+});
+
+route(
+  "DELETE",
+  "/api/connected-apps/:clientId",
+  async (request, env, params) => {
+    const user = await requireUser(env, request);
+    await disconnectApp(env, user.id, params.clientId);
+    // Its tokens are gone; close what it opened with them.
+    await workspaceOf(env, user.id).closeApp(params.clientId);
+    return json({ disconnected: true });
+  },
+);
 
 const oauthRoutes: Record<string, Handler> = {
   "/oauth/register": async (request, env) =>

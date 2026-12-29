@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
 import { auth } from "@/lib/auth/client";
+import { ConnectedApps } from "./connected-apps";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
@@ -265,6 +266,7 @@ export function SettingsPage({
           )}
         </div>
       </section>
+      <ConnectedApps token={user.token} />
       <section className="mt-5 rounded-xl border border-grayscale-4 bg-grayscale-2 p-5">
         <h2 className="font-semibold">Account</h2>
         <p className="mt-1 text-sm text-grayscale-10">{user.email}</p>
