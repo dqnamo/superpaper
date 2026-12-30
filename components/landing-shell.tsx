@@ -96,7 +96,13 @@ export function LandingArticle({
 }
 
 /** A white pill link that opens in a new tab. */
-function PillLink({ href, children }: { href: string; children: ReactNode }) {
+export function PillLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <a
       href={href}
