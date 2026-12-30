@@ -66,7 +66,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
   return (
     <div className="landing min-h-dvh bg-white md:flex">
       <aside className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-y-3 border-b border-grayscale-4 bg-white px-6 py-4 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-y-6 md:border-r md:border-b-0 md:p-5">
-        <Logo className="text-sm" markClassName="h-6" />
+        <Logo className="text-base" markClassName="h-6" />
         <nav
           aria-label="Main"
           className="order-last -mx-2.5 flex w-[calc(100%+1.25rem)] gap-0.5 overflow-x-auto md:order-none md:flex-1 md:flex-col md:overflow-y-auto"

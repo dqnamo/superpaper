@@ -112,7 +112,7 @@ export function AuthScreen({
           to="/"
           className="mb-10 inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2"
         >
-          <Logo className="text-sm" markClassName="h-6" />
+          <Logo className="text-base" markClassName="h-6" />
         </Link>
         <h1 className="text-xl font-medium tracking-[-0.01em]">
           {sent ? "Check your inbox" : "Welcome back"}
