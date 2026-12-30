@@ -1,3 +1,5 @@
+import { Tabs } from "@base-ui/react/tabs";
+import { useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import {
   type ColumnKind,
@@ -42,7 +44,7 @@ function CellContent({ value, kind }: { value: string; kind: ColumnKind }) {
   }
 }
 
-/** The room there is, and the card in its top-left corner, in pixels. */
+/** The room there is, and the card over its top-left corner, in pixels. */
 export type SheetRoom = {
   width: number;
   height: number;
@@ -50,147 +52,214 @@ export type SheetRoom = {
   cardHeight: number;
 };
 
-/** A table's name and column labels take a row each. */
-const HEADINGS = 2;
+const ROW = 36;
+/** Where the table starts, down from the card's top: its tabs go above. */
+const TOP = 60;
+/** Space between the card and what sits beside it. */
+const GAP = 16;
 
-/** Where each table goes, and the lines that they all share. */
-function plan({ tables }: UseCase, room: SheetRoom) {
-  // Whole rows beside the card, so the lines meet its bottom edge.
-  const rowsBeside = Math.max(4, Math.round(room.cardHeight / 38));
-  const rowHeight = room.cardHeight / rowsBeside;
-  const most = Math.floor(room.height / rowHeight + 0.01);
-
-  const beside = room.width - room.cardWidth;
-  const columns = Math.min(
-    tables[0].columns.length,
-    Math.max(1, Math.floor(beside / 125)),
+/** The table's place under the card, the same for every tab. */
+function placeTable({ tables }: UseCase, room: SheetRoom) {
+  const left = Math.round(room.cardWidth * 0.4);
+  // The first column runs under the card, so it only holds row numbers.
+  const numbers = room.cardWidth + GAP - left;
+  const longest = Math.max(...tables.map((table) => table.rows.length));
+  const rows = Math.min(
+    Math.floor((room.height - TOP) / ROW),
+    // At least a few rows show below the card.
+    Math.max(longest + 1, Math.ceil((room.cardHeight - TOP) / ROW) + 3),
   );
-  // The first column beside the card holds names, so it is wider.
-  const share = beside / (columns + (columns > 1 ? 0.5 : 0));
-  const widths = Array.from({ length: columns }, (_, index) =>
-    index === 0 && columns > 1 ? share * 1.5 : share,
-  );
-
-  const placed = [
-    {
-      table: tables[0],
-      left: room.cardWidth,
-      row: 0,
-      rows: rowsBeside,
-      widths,
-    },
-  ];
-  let row = rowsBeside;
-  for (const table of tables.slice(1)) {
-    const rows = Math.min(most - row, HEADINGS + table.rows.length);
-    if (rows <= HEADINGS) break;
-    placed.push({
-      table,
-      left: 0,
-      row,
-      rows,
-      widths: [room.cardWidth, ...widths],
-    });
-    row += rows;
-  }
-
-  const verticals = [0, room.cardWidth];
-  for (const width of widths)
-    verticals.push(verticals[verticals.length - 1] + width);
-  return { placed, rows: row, rowHeight, verticals };
+  return { left, numbers, rows, width: room.width - left };
 }
 
-/** After the card has nearly arrived; each line or row a little later. */
-const lineDelay = (index: number) => `${260 + Math.min(index, 14) * 22}ms`;
-const rowDelay = (index: number) => `${460 + Math.min(index, 14) * 28}ms`;
+/** As many columns as fit beside the card; with room, the first is wider. */
+function fitColumns(table: SampleTable, space: number) {
+  const tight = space < 300;
+  const least = tight ? 90 : 125;
+  const count = Math.min(
+    table.columns.length,
+    Math.max(1, Math.floor(space / least)),
+  );
+  const first = tight || count === 1 ? 1 : 1.5;
+  const share = space / (count - 1 + first);
+  return table.columns.slice(0, count).map((column, index) => ({
+    ...column,
+    width: index === 0 ? share * first : share,
+  }));
+}
 
-function PlacedTable({
-  table,
+/** The first drawing waits for the card to arrive; later tabs don't. */
+const lineDelay = (index: number, wait: boolean) =>
+  `${(wait ? 260 : 0) + Math.min(index, 14) * 22}ms`;
+const rowDelay = (index: number, wait: boolean) =>
+  `${(wait ? 460 : 40) + Math.min(index, 14) * (wait ? 28 : 14)}ms`;
+
+/**
+ * The right side of a folder tab: the top edge rounds off into a slope,
+ * which curves out again into the bottom edge.
+ */
+function TabSlope({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 48 36" aria-hidden="true" className="h-9 w-12 shrink-0">
+      <path
+        d="M0 0 H2 Q7 0 10.54 3.54 L39.46 32.46 Q43 36 48 36 H0 Z"
+        className={active ? "fill-white" : "fill-grayscale-2"}
+      />
+      <path
+        d="M0 0.5 H2 Q6.8 0.5 10.2 3.9 L39.1 32.8 Q42.8 35.5 48 35.5"
+        fill="none"
+        className="stroke-grayscale-4"
+      />
+      {!active && (
+        <path d="M0 35.5 H48" fill="none" className="stroke-grayscale-4" />
+      )}
+    </svg>
+  );
+}
+
+function SheetTabs({
+  tables,
+  active,
   left,
-  row,
+}: {
+  tables: SampleTable[];
+  active: string;
+  left: number;
+}) {
+  return (
+    <Tabs.List
+      aria-label="Tables"
+      className="absolute right-0 flex animate-cell-in overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+      // The open tab covers the table's top line, so the two join up.
+      style={{ left, top: TOP - ROW + 1, animationDelay: rowDelay(0, true) }}
+    >
+      {tables.map((table, index) => {
+        const isActive = table.name === active;
+        return (
+          <Tabs.Tab
+            key={table.name}
+            value={table.name}
+            className={cn(
+              "group/tab relative flex shrink-0 cursor-pointer outline-none",
+              // Each tab tucks its left edge under the slope before it.
+              index > 0 && "-ml-7",
+            )}
+            style={{ zIndex: isActive ? 30 : 20 - index }}
+          >
+            <span
+              className={cn(
+                "flex h-9 items-center gap-2 rounded-tl-lg border-t border-l pr-0.5 pl-3.5 text-sm transition-colors duration-150 ease-[ease] group-focus-visible/tab:underline",
+                isActive
+                  ? "bg-white font-medium text-grayscale-12"
+                  : "border-b bg-grayscale-2 text-grayscale-10 group-hover/tab:text-grayscale-12",
+              )}
+            >
+              {table.name}
+              <span className="font-mono text-[11px] font-normal text-grayscale-9">
+                {table.rows.length}
+              </span>
+            </span>
+            <TabSlope active={isActive} />
+          </Tabs.Tab>
+        );
+      })}
+    </Tabs.List>
+  );
+}
+
+function SheetTable({
+  table,
+  numbers,
   rows,
-  widths,
-  rowHeight,
+  width,
+  wait,
 }: {
   table: SampleTable;
-  left: number;
-  row: number;
+  numbers: number;
   rows: number;
-  widths: number[];
-  rowHeight: number;
+  width: number;
+  wait: boolean;
 }) {
-  const columns = table.columns.slice(0, widths.length);
-  const line = (index: number) => ({
-    height: rowHeight,
-    animationDelay: rowDelay(row + index),
+  const columns = fitColumns(table, width - numbers);
+  // Each column's left edge, then the table's right one.
+  const edges = [0, numbers];
+  for (const column of columns.slice(0, -1))
+    edges.push(edges[edges.length - 1] + column.width);
+  edges.push(width - 1);
+  const row = (index: number) => ({
+    height: ROW,
+    animationDelay: rowDelay(index, wait),
   });
   return (
-    <table
-      className="absolute table-fixed border-collapse text-left text-sm"
-      style={{
-        left,
-        top: row * rowHeight,
-        width: widths
-          .slice(0, columns.length)
-          .reduce((total, width) => total + width, 0),
-      }}
-    >
-      <caption
-        className="animate-cell-in px-3 text-left font-medium"
-        style={{ ...line(0), lineHeight: `${rowHeight}px` }}
-      >
-        {table.name}
-        <span className="ml-2 font-mono text-[11px] font-normal text-grayscale-9">
-          {table.rows.length}
-        </span>
-      </caption>
-      <colgroup>
-        {columns.map((column, index) => (
-          <col key={column.label} style={{ width: widths[index] }} />
-        ))}
-      </colgroup>
-      <thead>
-        <tr className="animate-cell-in" style={line(1)}>
+    <>
+      {edges.map((x, index) => (
+        <span
+          key={x}
+          aria-hidden="true"
+          className="absolute top-0 h-full w-px origin-top animate-draw-y bg-grayscale-4"
+          style={{ left: x, animationDelay: lineDelay(index * 2, wait) }}
+        />
+      ))}
+      <table className="absolute top-0 left-0 w-full table-fixed border-collapse text-left text-sm">
+        <caption className="sr-only">{table.name}</caption>
+        <colgroup>
+          <col style={{ width: numbers }} />
           {columns.map((column) => (
-            <th
-              key={column.label}
-              scope="col"
-              className="truncate px-3 py-0 font-mono text-[11px] font-normal text-grayscale-9"
-            >
-              {column.label}
-            </th>
+            <col key={column.label} style={{ width: column.width }} />
           ))}
-        </tr>
-      </thead>
-      <tbody>
-        {table.rows.slice(0, rows - HEADINGS).map((values, index) => (
+        </colgroup>
+        <thead>
           <tr
-            // biome-ignore lint/suspicious/noArrayIndexKey: static sample rows
-            key={index}
-            className="animate-cell-in"
-            style={line(HEADINGS + index)}
+            className="animate-cell-in font-mono text-[11px] text-grayscale-9"
+            style={row(0)}
           >
-            {columns.map((column, at) => (
-              <td key={column.label} className="px-3 py-0">
-                <div className="flex gap-1 overflow-hidden whitespace-nowrap">
-                  <CellContent
-                    value={values[at] ?? ""}
-                    kind={column.kind ?? "text"}
-                  />
-                </div>
-              </td>
+            <th scope="col" className="px-3 py-0 font-normal">
+              #
+            </th>
+            {columns.map((column) => (
+              <th
+                key={column.label}
+                scope="col"
+                className="truncate px-3 py-0 font-normal"
+              >
+                {column.label}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {table.rows.slice(0, rows - 1).map((values, index) => (
+            <tr
+              // biome-ignore lint/suspicious/noArrayIndexKey: static sample rows
+              key={index}
+              className="animate-cell-in"
+              style={row(index + 1)}
+            >
+              <td className="px-3 py-0 font-mono text-[11px] text-grayscale-9">
+                {index + 1}
+              </td>
+              {columns.map((column, at) => (
+                <td key={column.label} className="px-3 py-0">
+                  <div className="flex gap-1 overflow-hidden whitespace-nowrap">
+                    <CellContent
+                      value={values[at] ?? ""}
+                      kind={column.kind ?? "text"}
+                    />
+                  </div>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
 /**
- * A use case's sample tables on one sheet, around the card in its top-left
- * corner: the first table to the card's right, the others below. The lines
- * are drawn out from the corner, then the rows appear.
+ * A use case's sample tables, one per tab, on a sheet whose top-left corner
+ * lies under the card. Its lines are drawn out from there, then its rows
+ * appear.
  */
 export function UseCaseSheet({
   useCase,
@@ -199,32 +268,50 @@ export function UseCaseSheet({
   useCase: UseCase;
   room: SheetRoom;
 }) {
-  const { placed, rows, rowHeight, verticals } = plan(useCase, room);
+  const [active, setActive] = useState(useCase.tables[0].name);
+  const [switched, setSwitched] = useState(false);
+  const { left, numbers, rows, width } = placeTable(useCase, room);
   return (
-    <div className="relative" style={{ height: rows * rowHeight + 1 }}>
-      {Array.from({ length: rows + 1 }, (_, index) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: lines have no identity
-          key={index}
-          aria-hidden="true"
-          className="absolute left-0 h-px w-full origin-left animate-draw-x bg-grayscale-4"
-          style={{ top: index * rowHeight, animationDelay: lineDelay(index) }}
-        />
-      ))}
-      {verticals.map((x, index) => (
-        <span
-          key={x}
-          aria-hidden="true"
-          className="absolute top-0 h-full w-px origin-top animate-draw-y bg-grayscale-4"
-          style={{
-            left: Math.min(x, room.width - 1),
-            animationDelay: lineDelay(index * 2),
-          }}
-        />
-      ))}
-      {placed.map((place) => (
-        <PlacedTable key={place.table.name} rowHeight={rowHeight} {...place} />
-      ))}
-    </div>
+    <Tabs.Root
+      value={active}
+      onValueChange={(value: string) => {
+        setActive(value);
+        setSwitched(true);
+      }}
+    >
+      <SheetTabs
+        tables={useCase.tables}
+        active={active}
+        left={room.cardWidth + GAP}
+      />
+      <div
+        className="absolute"
+        style={{ left, top: TOP, width, height: rows * ROW + 1 }}
+      >
+        {Array.from({ length: rows + 1 }, (_, index) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: lines have no identity
+            key={index}
+            aria-hidden="true"
+            className="absolute left-0 h-px w-full origin-left animate-draw-x bg-grayscale-4"
+            style={{
+              top: index * ROW,
+              animationDelay: lineDelay(index, true),
+            }}
+          />
+        ))}
+        {useCase.tables.map((table) => (
+          <Tabs.Panel key={table.name} value={table.name} tabIndex={-1}>
+            <SheetTable
+              table={table}
+              numbers={numbers}
+              rows={rows}
+              width={width}
+              wait={!switched}
+            />
+          </Tabs.Panel>
+        ))}
+      </div>
+    </Tabs.Root>
   );
 }

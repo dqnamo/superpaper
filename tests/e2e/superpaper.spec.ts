@@ -59,15 +59,28 @@ test("opens a use case's sample tables from its card", async ({ page }) => {
   await expect(card).toHaveAttribute("aria-expanded", "true");
   await expect(table).toBeVisible();
   await expect(other).toBeHidden();
-  // The card ends in the corner, level with the table beside it.
+  // The card ends up over the table's top-left corner.
   await expect
     .poll(async () => {
-      const [from, to] = [await card.boundingBox(), await table.boundingBox()];
-      return from && to && Math.abs(from.y - to.y) < 2 && from.x < to.x;
+      const [over, under] = [
+        await card.boundingBox(),
+        await table.boundingBox(),
+      ];
+      return (
+        over &&
+        under &&
+        over.x < under.x &&
+        under.x < over.x + over.width &&
+        over.y < under.y &&
+        under.y < over.y + over.height
+      );
     })
     .toBe(true);
-  await card.click();
+  await page.getByRole("tab", { name: /Contacts/ }).click();
+  await expect(page.getByRole("table", { name: "Contacts" })).toBeVisible();
   await expect(table).toBeHidden();
+  await card.click();
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(other).toBeVisible();
 });
 

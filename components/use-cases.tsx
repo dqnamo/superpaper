@@ -7,24 +7,28 @@ import { USE_CASES } from "./landing-samples";
 import { type SheetRoom, UseCaseSheet } from "./use-case-sheet";
 
 type Layout = SheetRoom & {
+  /** The open card's size against the others'; smaller on a phone. */
+  scale: number;
   /** How far each card is from the grid's top-left corner. */
   offsets: { x: number; y: number }[];
 };
 
 function measure(grid: HTMLElement): Layout {
   const slots = [...grid.children] as HTMLElement[];
+  const scale = grid.offsetWidth < 480 ? 0.75 : 1;
   return {
+    scale,
     width: grid.offsetWidth,
     height: grid.offsetHeight,
-    cardWidth: slots[0].offsetWidth,
-    cardHeight: slots[0].offsetHeight,
+    cardWidth: slots[0].offsetWidth * scale,
+    cardHeight: slots[0].offsetHeight * scale,
     offsets: slots.map((slot) => ({ x: slot.offsetLeft, y: slot.offsetTop })),
   };
 }
 
 /**
  * A card for each use case. Choosing one moves it to the top-left corner,
- * hides the rest, and draws its sample tables around it; choosing it again
+ * hides the rest, and draws its sample tables under it; choosing it again
  * (or Escape) puts everything back.
  */
 export function UseCases() {
@@ -91,14 +95,17 @@ export function UseCases() {
                 className={cn(
                   "group relative transition-[translate,scale,opacity,visibility,z-index] duration-[400ms] ease-[cubic-bezier(0.77,0,0.175,1)]",
                   open === undefined && "hover:z-20",
-                  shown?.index === index && "z-10",
+                  shown?.index === index && "z-10 origin-top-left",
                   open !== undefined &&
                     !isOpen &&
                     "invisible scale-95 opacity-0 duration-200 ease-[ease]",
                 )}
                 style={
-                  isOpen && offset
-                    ? { translate: `${-offset.x}px ${-offset.y}px` }
+                  isOpen && layout && offset
+                    ? {
+                        translate: `${-offset.x}px ${-offset.y}px`,
+                        scale: layout.scale,
+                      }
                     : undefined
                 }
               >
@@ -109,6 +116,7 @@ export function UseCases() {
                   onClick={() => toggle(index)}
                   className={cn(
                     "relative flex aspect-[3/4] w-full cursor-pointer items-end overflow-hidden rounded-2xl p-4 text-left text-sm font-medium text-white outline-none transition-[scale,rotate,box-shadow] duration-200 ease-[ease] focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 lg:max-xl:p-3",
+                    isOpen && "shadow-xl",
                     open === undefined &&
                       "group-hover:shadow-xl motion-safe:group-hover:scale-[1.04]",
                     open === undefined &&
