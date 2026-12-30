@@ -55,7 +55,7 @@ function useCurrentSection() {
 const navItem =
   "flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent-8";
 const navIdle =
-  "text-grayscale-10 hover:bg-grayscale-3 hover:text-grayscale-12";
+  "text-grayscale-10 hover:bg-grayscale-2 hover:text-grayscale-12";
 
 /**
  * The homepage's chrome: a sidebar that jumps between its sections, and a
@@ -79,7 +79,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
               className={cn(
                 navItem,
                 current === id
-                  ? "bg-grayscale-3 font-medium text-grayscale-12"
+                  ? "bg-grayscale-2 font-medium text-grayscale-12"
                   : navIdle,
               )}
             >
