@@ -10,7 +10,7 @@ function Trigger({
   return (
     <BaseSelect.Trigger
       className={cn(
-        "flex h-8 min-w-32 cursor-pointer items-center justify-between gap-2 rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm outline-none transition-[border-color,box-shadow] duration-150 hover:border-grayscale-7 focus-visible:ring-2 focus-visible:ring-accent-8 dark:bg-grayscale-2",
+        "flex h-8 min-w-32 cursor-pointer items-center justify-between gap-2 rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm outline-none transition-[border-color,box-shadow] duration-150 hover:border-grayscale-7 focus-visible:ring-2 focus-visible:ring-accent-8",
         className,
       )}
       {...props}
@@ -30,7 +30,7 @@ function Popup({
   return (
     <BaseSelect.Popup
       className={cn(
-        "z-50 min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-lg border border-grayscale-4 bg-grayscale-1 p-1 shadow-xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:bg-grayscale-2",
+        "z-50 min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-lg border border-grayscale-4 bg-grayscale-1 p-1 shadow-xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0",
         className,
       )}
       {...props}

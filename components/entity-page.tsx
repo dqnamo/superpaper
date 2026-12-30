@@ -512,14 +512,14 @@ export function EntityPage({
         <div
           key={deleted.at}
           role="status"
-          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-grayscale-11 bg-grayscale-12 py-2 pl-4 pr-2 text-sm text-grayscale-1 shadow-xl animate-[toast-in_180ms_ease-out] motion-reduce:animate-none dark:border-grayscale-6 dark:bg-grayscale-3 dark:text-grayscale-12"
+          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-grayscale-11 bg-grayscale-12 py-2 pl-4 pr-2 text-sm text-grayscale-1 shadow-xl animate-[toast-in_180ms_ease-out] motion-reduce:animate-none"
         >
           <span>Record deleted</span>
           <button
             type="button"
             onClick={undoDelete}
             disabled={restoring}
-            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 font-medium text-accent-7 outline-none transition-colors duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent-8 disabled:opacity-60 dark:text-accent-11 dark:hover:bg-grayscale-5"
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 font-medium text-accent-7 outline-none transition-colors duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent-8 disabled:opacity-60"
           >
             <ArrowCounterClockwiseIcon size={14} weight="bold" />
             {restoring ? "Restoring…" : "Undo"}
@@ -779,7 +779,7 @@ function RecordDialog({
                           [relation.label]: chosen,
                         }));
                       }}
-                      className="min-h-24 rounded-lg border border-grayscale-5 bg-grayscale-1 p-2 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4 dark:bg-grayscale-2"
+                      className="min-h-24 rounded-lg border border-grayscale-5 bg-grayscale-1 p-2 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4"
                     >
                       <option value="">No relation</option>
                       {(targets[relation.target] ?? []).map((target) => (

@@ -555,7 +555,7 @@ function RelationSideEditor({
   onChange: (side: LinkSideSpec) => void;
 }) {
   const controlClass =
-    "h-8 rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4 dark:bg-grayscale-2";
+    "h-8 rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4";
   return (
     <div className="rounded-lg bg-grayscale-3 p-3">
       <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">

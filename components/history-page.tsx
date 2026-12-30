@@ -247,7 +247,7 @@ export function HistoryPage({ token }: { token: string }) {
             className={cn(
               "h-7 rounded-md px-3 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-8",
               filter === value
-                ? "bg-grayscale-1 font-medium text-grayscale-12 shadow-sm dark:bg-grayscale-4"
+                ? "bg-grayscale-1 font-medium text-grayscale-12 shadow-sm"
                 : "text-grayscale-10 hover:text-grayscale-12",
             )}
           >

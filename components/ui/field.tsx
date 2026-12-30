@@ -32,7 +32,7 @@ function Control({
   return (
     <BaseField.Control
       className={cn(
-        "min-h-8 w-full rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm text-grayscale-12 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-grayscale-9 hover:border-grayscale-7 focus:border-accent-8 focus:ring-2 focus:ring-accent-4 dark:bg-grayscale-2",
+        "min-h-8 w-full rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm text-grayscale-12 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-grayscale-9 hover:border-grayscale-7 focus:border-accent-8 focus:ring-2 focus:ring-accent-4",
         className,
       )}
       {...props}

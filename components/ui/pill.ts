@@ -12,7 +12,6 @@ export const pill = {
   light: [
     base,
     "border-b-2 border-grayscale-5 bg-white text-grayscale-12 hover:bg-grayscale-2",
-    "dark:border-grayscale-6 dark:bg-grayscale-3 dark:hover:bg-grayscale-4",
   ].join(" "),
   /** Near-black, for the main action. */
   dark: [

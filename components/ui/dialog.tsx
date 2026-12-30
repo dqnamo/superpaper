@@ -8,7 +8,7 @@ function Backdrop({
   return (
     <BaseDialog.Backdrop
       className={cn(
-        "fixed inset-0 z-50 bg-grayscale-12/30 backdrop-blur-[2px] transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 dark:bg-black/60",
+        "fixed inset-0 z-50 bg-grayscale-12/30 backdrop-blur-[2px] transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
         className,
       )}
       {...props}
@@ -23,7 +23,7 @@ function Popup({
   return (
     <BaseDialog.Popup
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 flex max-h-[min(760px,calc(100vh-32px))] w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 origin-center flex-col overflow-hidden rounded-xl border border-grayscale-4 bg-grayscale-1 shadow-2xl outline-none transition-[opacity,transform] duration-150 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:bg-grayscale-2",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[min(760px,calc(100vh-32px))] w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 origin-center flex-col overflow-hidden rounded-xl border border-grayscale-4 bg-grayscale-1 shadow-2xl outline-none transition-[opacity,transform] duration-150 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0",
         className,
       )}
       {...props}
