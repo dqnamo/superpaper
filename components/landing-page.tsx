@@ -105,40 +105,6 @@ function Features() {
   );
 }
 
-/** A titled section: a title, an introduction, then its content. */
-function Section({
-  id,
-  title,
-  intro,
-  children,
-}: {
-  id: string;
-  title: string;
-  intro: string;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="scroll-mt-28 border-t border-grayscale-4 px-6 py-16 md:scroll-mt-0 md:px-12 md:py-24 lg:px-24"
-    >
-      <div className="max-w-2xl">
-        <h2
-          id={`${id}-title`}
-          className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance"
-        >
-          {title}
-        </h2>
-        <p className="mt-2 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
-          {intro}
-        </p>
-        <div className="mt-10">{children}</div>
-      </div>
-    </section>
-  );
-}
-
 function Plan({
   name,
   note,
@@ -151,7 +117,7 @@ function Plan({
   action: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start rounded-2xl border border-grayscale-5 p-6">
+    <div className="flex flex-col items-start px-3 py-8 md:px-6 lg:p-8">
       <h3 className="text-sm font-medium">{name}</h3>
       <p className="mt-2 flex items-baseline gap-2">
         <span className="text-2xl font-medium tracking-[-0.02em]">$0</span>
@@ -174,44 +140,62 @@ function Plan({
   );
 }
 
+/**
+ * The plans, side by side between two lines that run down the whole section.
+ * The lines stand outside the page's text edge, so the text stays on it.
+ */
 function Pricing() {
   return (
-    <Section
+    <section
       id="pricing"
-      title="Pricing"
-      intro="Superpaper is free during the beta. It is also open source, so you can run your own copy."
+      aria-labelledby="pricing-title"
+      className="scroll-mt-28 border-t px-3 md:scroll-mt-0 md:px-6 lg:px-16"
     >
-      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-        <Plan
-          name="Hosted"
-          note="during the beta"
-          included={[
-            "Every feature",
-            "Nothing to set up: sign in with your email",
-            "Nightly backups",
-          ]}
-          action={
-            <Link to="/sign-in" className={cn(pill.light, "h-9 px-4")}>
-              Start for free
-            </Link>
-          }
-        />
-        <Plan
-          name="Run your own"
-          note="open source"
-          included={[
-            "Every feature, with the full source code",
-            "Your data stays in your own Cloudflare account",
-            "Runs on Cloudflare's Workers Free plan",
-          ]}
-          action={<DeployLink />}
-        />
+      <div className="max-w-272 border-x">
+        <div className="px-3 pt-16 pb-10 md:px-6 md:pt-24 lg:px-8">
+          <h2
+            id="pricing-title"
+            className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance"
+          >
+            Pricing
+          </h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
+            Superpaper is free during the beta. It is also open source, so you
+            can run your own copy.
+          </p>
+        </div>
+        <div className="grid divide-y border-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 md:grid-cols-1 md:divide-x-0 md:divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <Plan
+            name="Hosted"
+            note="during the beta"
+            included={[
+              "Every feature",
+              "Nothing to set up: sign in with your email",
+              "Nightly backups",
+            ]}
+            action={
+              <Link to="/sign-in" className={cn(pill.light, "h-9 px-4")}>
+                Start for free
+              </Link>
+            }
+          />
+          <Plan
+            name="Run your own"
+            note="open source"
+            included={[
+              "Every feature, with the full source code",
+              "Your data stays in your own Cloudflare account",
+              "Runs on Cloudflare's Workers Free plan",
+            ]}
+            action={<DeployLink />}
+          />
+        </div>
+        <p className="px-3 pt-6 pb-16 text-xs leading-5 text-grayscale-10 text-pretty md:px-6 md:pb-24 lg:px-8">
+          If your own copy outgrows the free plan, you pay Cloudflare directly
+          for its paid plan.
+        </p>
       </div>
-      <p className="mt-4 max-w-md text-xs leading-5 text-grayscale-10 text-pretty">
-        If your own copy outgrows the free plan, you pay Cloudflare directly for
-        its paid plan.
-      </p>
-    </Section>
+    </section>
   );
 }
 
