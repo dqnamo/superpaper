@@ -33,7 +33,7 @@ function PillLink({
  */
 export function LandingPage() {
   return (
-    <div className="min-h-dvh bg-grayscale-1 md:flex">
+    <div className="min-h-dvh bg-white md:flex">
       <aside className="flex items-center justify-between border-b border-grayscale-4 px-6 py-4 md:sticky md:top-0 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-5">
         <Logo className="text-sm" markClassName="h-6" />
         <Link
