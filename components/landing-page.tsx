@@ -7,6 +7,7 @@ import { cn } from "@/helpers/classname-helper";
 import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { CloudflareLogo, GitHubLogo } from "./brand-icons";
 import { LandingShell } from "./landing-shell";
+import { Signature } from "./signature";
 import { pill } from "./ui/pill";
 import { UseCases } from "./use-cases";
 
@@ -149,7 +150,7 @@ function Pricing() {
     <section
       id="pricing"
       aria-labelledby="pricing-title"
-      className="scroll-mt-28 border-t px-3 pb-12 md:scroll-mt-0 md:px-6 md:pb-24 lg:px-16"
+      className="scroll-mt-28 border-t px-3 md:scroll-mt-0 md:px-6 lg:px-16"
     >
       <div className="max-w-272 border-x">
         <div className="px-3 py-10 md:px-6 lg:px-8">
@@ -203,6 +204,9 @@ export function LandingPage() {
       <Features />
       <UseCases />
       <Pricing />
+      <footer className="px-6 py-12 md:px-12 lg:px-24">
+        <Signature />
+      </footer>
     </LandingShell>
   );
 }

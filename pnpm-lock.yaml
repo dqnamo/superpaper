@@ -17,6 +17,9 @@ importers:
       '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/pirata-one':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@modelcontextprotocol/server':
         specifier: ^2.0.0
         version: 2.0.0
@@ -701,6 +704,9 @@ packages:
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource/pirata-one@6.0.0':
+    resolution: {integrity: sha512-Q0zXcaxY6USjjbieVzVB29FrPaD50xQPZFd+0mFh5PrWglNYgTvn9Fgyc6lO1Vcr/AB/NuE7GJn2wsuQF3Hiyw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2919,6 +2925,8 @@ snapshots:
   '@fontsource-variable/inter@5.3.1': {}
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource/pirata-one@6.0.0': {}
 
   '@img/colour@1.1.0': {}
 
