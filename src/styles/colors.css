@@ -1,13 +1,11 @@
 @import "@radix-ui/colors/gray.css";
-@import "@radix-ui/colors/gray-dark.css";
 @import "@radix-ui/colors/blue.css";
-@import "@radix-ui/colors/blue-dark.css";
 @import "@radix-ui/colors/red.css";
-@import "@radix-ui/colors/red-dark.css";
 @import "@radix-ui/colors/green.css";
-@import "@radix-ui/colors/green-dark.css";
 
+/* Superpaper is always light, whatever the device prefers. */
 :root {
+  color-scheme: light;
   --grayscale-0: white;
   --grayscale-1: var(--gray-1);
   --grayscale-2: var(--gray-2);
@@ -33,10 +31,4 @@
   --accent-10: var(--blue-10);
   --accent-11: var(--blue-11);
   --accent-12: var(--blue-12);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --grayscale-0: black;
-  }
 }

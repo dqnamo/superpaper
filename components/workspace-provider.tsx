@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useLocation } from "react-router";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { auth } from "@/lib/auth/client";
 import {
@@ -21,6 +22,8 @@ import type { SchemaSpec } from "@/lib/schema/spec";
 import { SyncClient } from "@/lib/sync/client";
 import { idbStorage } from "@/lib/sync/storage";
 import { AuthScreen } from "./auth-screen";
+import { LandingPage } from "./landing-page";
+import { Button } from "./ui/button";
 import { Spinner } from "./ui/status";
 
 export type WorkspaceUser = {
@@ -102,6 +105,7 @@ export function WorkspaceProvider({
   syncURL: string;
   children: ReactNode;
 }) {
+  const { pathname } = useLocation();
   const state = auth.useAuth();
   const user = state.user;
   const [initialSchema, setInitialSchema] = useState<SchemaSpec>();
@@ -180,24 +184,23 @@ export function WorkspaceProvider({
     );
   if (state.error)
     return (
-      <main className="grid min-h-screen place-items-center p-6 text-sm text-red-10">
+      <main className="grid min-h-screen place-items-center p-6 text-sm text-red-11">
         {state.error.message}
       </main>
     );
-  if (!user || !sync) return <AuthScreen />;
+  if (!user || !sync)
+    return pathname === "/" ? <LandingPage /> : <AuthScreen />;
   if (error)
     return (
       <main className="grid min-h-screen place-items-center p-6">
-        <div className="max-w-md rounded-xl border border-red-7 bg-red-3 p-5">
-          <h1 className="font-semibold">Superpaper could not start</h1>
-          <p className="mt-2 text-sm text-red-10">{error}</p>
-          <button
-            type="button"
-            className="mt-5 text-sm underline"
-            onClick={() => location.reload()}
-          >
+        <div className="w-full max-w-sm">
+          <h1 className="text-xl font-medium tracking-[-0.01em]">
+            Superpaper could not start
+          </h1>
+          <p className="mt-1.5 text-sm leading-6 text-red-11">{error}</p>
+          <Button className="mt-5" onClick={() => location.reload()}>
             Try again
-          </button>
+          </Button>
         </div>
       </main>
     );
@@ -313,7 +316,7 @@ function SyncedWorkspace({
         {serverError ? (
           <div
             role="alert"
-            className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-3 border-b border-red-7 bg-red-3 px-4 py-2 text-sm text-red-11"
+            className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-3 border-b border-red-6 bg-red-2 px-4 py-2 text-sm text-red-11"
           >
             <span>A change was undone: {serverError}</span>
             <button

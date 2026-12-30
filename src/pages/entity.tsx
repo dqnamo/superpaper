@@ -12,9 +12,9 @@ export default function EntityRoute() {
 
   if (!entity) {
     return (
-      <div className="grid min-h-72 place-items-center p-6 text-center">
+      <div className="grid min-h-full place-items-center p-6 text-center">
         <div className="max-w-md">
-          <h1 className="text-sm font-semibold">Entity not found</h1>
+          <h1 className="text-sm font-medium">Entity not found</h1>
           <p className="mt-1 text-sm text-grayscale-10">
             <code>{name}</code> is not in your schema. It may have been renamed
             or deleted.

@@ -44,11 +44,14 @@ const pages: RouteObject[] = [
       { path: "schema", lazy: page(() => import("./pages/schema")) },
       { path: "settings", lazy: page(() => import("./pages/settings")) },
       { path: "history", lazy: page(() => import("./pages/history")) },
+      // Signed out, the layout shows the sign-in screen here; signed in,
+      // this opens the workspace.
+      { path: "sign-in", element: <Navigate to="/" replace /> },
     ],
   },
   { path: "oauth/authorize", element: <OAuthAuthorizePage /> },
-  // The landing page is the root: signed out, it is the sign-in screen
-  // (with the Deploy to Cloudflare button); signed in, the workspace.
+  // The landing page is the root: signed out, it is the pitch (with the
+  // Deploy to Cloudflare button); signed in, the workspace.
   { path: "landing", element: <Navigate to="/" replace /> },
   // The Playwright harness, only in builds made for e2e tests.
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === "1"

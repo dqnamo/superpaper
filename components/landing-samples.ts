@@ -1,66 +1,84 @@
 /**
- * Sample workspaces for the landing page preview (landing-preview.tsx):
+ * Sample workspaces for the homepage's use cases (use-cases.tsx):
  * one per use case, each a few tables of made-up rows. Columns say how
  * their cells render: plain text, muted text, tags (comma-separated) or a
  * status badge.
  */
 
+import {
+  AlertCircleIcon,
+  BookmarkIcon,
+  BriefcaseJobIcon,
+  BulbOnIcon,
+  CheckTickCircleIcon,
+  CurrencySignDollarIcon,
+  File02Icon,
+  FileIcon,
+  FilterHorizontalIcon,
+  GraphTrendLineUpwardIcon,
+  Package01Icon,
+  PencilEditIcon,
+  PhoneIcon,
+  PlayCircleIcon,
+  SearchBigIcon,
+  SendPlaneHorizontalIcon,
+  SparkleAi01Icon,
+  TagIcon,
+  UserIcon,
+  WalletIcon,
+} from "@pikaicons/core-free";
+import type { PikaIcon } from "@pikaicons/react";
+import type { ComponentProps } from "react";
+import {
+  cluster,
+  code,
+  columns,
+  growth,
+  network,
+  type Pattern,
+  pair,
+  rings,
+  text,
+} from "./card-patterns";
+
 export type ColumnKind = "text" | "muted" | "tags" | "status";
 
-export type SampleColumn = { label: string; kind?: ColumnKind; width?: string };
+export type SampleColumn = { label: string; kind?: ColumnKind };
 
 export type SampleTable = {
   name: string;
+  icon: ComponentProps<typeof PikaIcon>["icon"];
   columns: SampleColumn[];
   rows: string[][];
 };
 
-export type UseCase = { label: string; emoji: string; tables: SampleTable[] };
-
-/** Status badge colours, by status. Anything not listed is grey. */
-export const STATUS_TONES: Record<string, "blue" | "green" | "red"> = {
-  "In progress": "blue",
-  Drafting: "blue",
-  Editing: "blue",
-  Reading: "blue",
-  Running: "blue",
-  Interviewing: "blue",
-  Screening: "blue",
-  "In review": "blue",
-  Negotiating: "blue",
-  Proposal: "blue",
-  Contacted: "blue",
-  "Follow up": "blue",
-  Done: "green",
-  Published: "green",
-  Read: "green",
-  Replicated: "green",
-  Offer: "green",
-  Hired: "green",
-  Fixed: "green",
-  Shipped: "green",
-  Won: "green",
-  Committed: "green",
-  Confirmed: "green",
-  Blocked: "red",
-  Rejected: "red",
-  Lost: "red",
-  Critical: "red",
-  Passed: "red",
-  Failed: "red",
+export type UseCase = {
+  label: string;
+  emoji: string;
+  /** Its card's background; the text on it is white. */
+  color: string;
+  /** The same colour, for the icons on its tables' tabs. */
+  iconColor: string;
+  /** Its card's picture. */
+  pattern: Pattern;
+  tables: SampleTable[];
 };
 
 export const USE_CASES: UseCase[] = [
   {
     label: "For you",
     emoji: "🙋",
+    color: "bg-accent-9",
+    iconColor: "text-accent-9",
+    pattern: cluster,
     tables: [
       {
         name: "Notes",
+        icon: FileIcon,
         columns: [
           { label: "title" },
           { label: "tags", kind: "tags" },
-          { label: "tasks", kind: "muted", width: "minmax(80px,0.6fr)" },
+          { label: "tasks", kind: "muted" },
           { label: "updatedAt", kind: "muted" },
         ],
         rows: [
@@ -79,11 +97,12 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Tasks",
+        icon: CheckTickCircleIcon,
         columns: [
           { label: "title" },
           { label: "status", kind: "status" },
           { label: "dueAt", kind: "muted" },
-          { label: "note", kind: "muted", width: "minmax(180px,1.5fr)" },
+          { label: "note", kind: "muted" },
         ],
         rows: [
           ["Draft Q1 roadmap", "In progress", "Dec 9", "Quarterly planning"],
@@ -104,6 +123,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Tags",
+        icon: TagIcon,
         columns: [
           { label: "name", kind: "tags" },
           { label: "notes", kind: "muted" },
@@ -125,14 +145,18 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For founders",
     emoji: "🚀",
+    color: "bg-orange-600",
+    iconColor: "text-orange-600",
+    pattern: growth,
     tables: [
       {
         name: "Investors",
+        icon: WalletIcon,
         columns: [
           { label: "name" },
           { label: "firm", kind: "muted" },
           { label: "stage", kind: "status" },
-          { label: "check", kind: "muted", width: "minmax(90px,0.7fr)" },
+          { label: "check", kind: "muted" },
           { label: "lastContact", kind: "muted" },
         ],
         rows: [
@@ -150,6 +174,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Metrics",
+        icon: GraphTrendLineUpwardIcon,
         columns: [
           { label: "month" },
           { label: "mrr", kind: "muted" },
@@ -168,6 +193,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Updates",
+        icon: SendPlaneHorizontalIcon,
         columns: [
           { label: "title" },
           { label: "status", kind: "status" },
@@ -186,13 +212,17 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For writers",
     emoji: "✍️",
+    color: "bg-violet-500",
+    iconColor: "text-violet-500",
+    pattern: text,
     tables: [
       {
         name: "Drafts",
+        icon: PencilEditIcon,
         columns: [
           { label: "title" },
           { label: "status", kind: "status" },
-          { label: "words", kind: "muted", width: "minmax(80px,0.6fr)" },
+          { label: "words", kind: "muted" },
           { label: "publication", kind: "muted" },
           { label: "dueAt", kind: "muted" },
         ],
@@ -228,6 +258,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Ideas",
+        icon: BulbOnIcon,
         columns: [
           { label: "idea" },
           { label: "tags", kind: "tags" },
@@ -243,6 +274,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Sources",
+        icon: BookmarkIcon,
         columns: [
           { label: "title" },
           { label: "author", kind: "muted" },
@@ -260,13 +292,17 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For researchers",
     emoji: "🔬",
+    color: "bg-emerald-600",
+    iconColor: "text-emerald-600",
+    pattern: rings,
     tables: [
       {
         name: "Papers",
+        icon: File02Icon,
         columns: [
-          { label: "title", width: "minmax(240px,2.2fr)" },
+          { label: "title" },
           { label: "authors", kind: "muted" },
-          { label: "year", kind: "muted", width: "minmax(70px,0.5fr)" },
+          { label: "year", kind: "muted" },
           { label: "status", kind: "status" },
           { label: "topics", kind: "tags" },
         ],
@@ -309,6 +345,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Experiments",
+        icon: FilterHorizontalIcon,
         columns: [
           { label: "name" },
           { label: "status", kind: "status" },
@@ -326,6 +363,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Findings",
+        icon: SearchBigIcon,
         columns: [
           { label: "finding" },
           { label: "confidence", kind: "status" },
@@ -342,15 +380,19 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For recruiters",
     emoji: "🤝",
+    color: "bg-fuchsia-600",
+    iconColor: "text-fuchsia-600",
+    pattern: pair,
     tables: [
       {
         name: "Candidates",
+        icon: UserIcon,
         columns: [
           { label: "name" },
           { label: "role", kind: "muted" },
           { label: "stage", kind: "status" },
           { label: "source", kind: "muted" },
-          { label: "nextStep", kind: "muted", width: "minmax(160px,1.3fr)" },
+          { label: "nextStep", kind: "muted" },
         ],
         rows: [
           [
@@ -421,6 +463,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Roles",
+        icon: BriefcaseJobIcon,
         columns: [
           { label: "title" },
           { label: "team", kind: "muted" },
@@ -439,11 +482,15 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For developers",
     emoji: "💻",
+    color: "bg-indigo-600",
+    iconColor: "text-indigo-600",
+    pattern: code,
     tables: [
       {
         name: "Issues",
+        icon: AlertCircleIcon,
         columns: [
-          { label: "title", width: "minmax(240px,2.2fr)" },
+          { label: "title" },
           { label: "severity", kind: "status" },
           { label: "status", kind: "status" },
           { label: "area", kind: "tags" },
@@ -463,6 +510,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Releases",
+        icon: Package01Icon,
         columns: [
           { label: "version" },
           { label: "status", kind: "status" },
@@ -481,14 +529,18 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For sales",
     emoji: "📈",
+    color: "bg-cyan-600",
+    iconColor: "text-cyan-600",
+    pattern: columns,
     tables: [
       {
         name: "Deals",
+        icon: CurrencySignDollarIcon,
         columns: [
           { label: "company" },
           { label: "contact", kind: "muted" },
           { label: "stage", kind: "status" },
-          { label: "value", kind: "muted", width: "minmax(90px,0.7fr)" },
+          { label: "value", kind: "muted" },
           { label: "closeDate", kind: "muted" },
         ],
         rows: [
@@ -512,6 +564,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Contacts",
+        icon: PhoneIcon,
         columns: [
           { label: "name" },
           { label: "company", kind: "muted" },
@@ -531,11 +584,15 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For agents",
     emoji: "🤖",
+    color: "bg-red-500",
+    iconColor: "text-red-500",
+    pattern: network,
     tables: [
       {
         name: "Memories",
+        icon: SparkleAi01Icon,
         columns: [
-          { label: "fact", width: "minmax(260px,2.4fr)" },
+          { label: "fact" },
           { label: "agent", kind: "muted" },
           { label: "topics", kind: "tags" },
           { label: "learnedAt", kind: "muted" },
@@ -565,6 +622,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         name: "Runs",
+        icon: PlayCircleIcon,
         columns: [
           { label: "task" },
           { label: "agent", kind: "muted" },

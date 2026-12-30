@@ -8,8 +8,38 @@
     "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* The homepage's use-case sheet: lines drawn from the corner, then rows. */
+@theme {
+  --animate-draw-x: draw-x 500ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-draw-y: draw-y 500ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-draw-path: draw-path 900ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-cell-in: cell-in 250ms ease backwards;
+
+  @keyframes draw-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes draw-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  /* For a path with pathLength 1 and a dash of 1. */
+  @keyframes draw-path {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes cell-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
 @theme inline {
-  --color-background: var(--grayscale-1);
+  --color-background: var(--grayscale-0);
   --color-foreground: var(--grayscale-12);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
@@ -40,6 +70,7 @@
   --color-accent-12: var(--accent-12);
   --color-red-2: var(--red-2);
   --color-red-3: var(--red-3);
+  --color-red-4: var(--red-4);
   --color-red-6: var(--red-6);
   --color-red-7: var(--red-7);
   --color-red-9: var(--red-9);
@@ -50,10 +81,6 @@
   --color-green-11: var(--green-11);
 }
 
-* {
-  border-color: var(--grayscale-4);
-}
-
 html,
 body {
   min-height: 100%;
@@ -61,12 +88,17 @@ body {
 
 body {
   margin: 0;
-  background: var(--grayscale-1);
+  background: var(--grayscale-0);
   color: var(--grayscale-12);
 }
 
-/* In the base layer, so utilities like text-sm on a button still apply. */
+/* In the base layer, so utilities like border-red-6 or text-sm still apply. */
 @layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--grayscale-3);
+  }
   button,
   input,
   textarea,
@@ -85,6 +117,7 @@ body {
   *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

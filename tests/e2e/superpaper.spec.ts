@@ -17,6 +17,73 @@ test("moves through the mocked magic-code screen with the keyboard", async ({
   await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 
+test("opens the sign-in page from the homepage", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Deploy to Cloudflare" }).first(),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/sign-in");
+  await expect(page.getByLabel("Email")).toBeFocused();
+});
+
+test("jumps between the homepage's sections from the sidebar", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const name of ["Use cases", "Pricing"]) {
+    await nav.getByRole("link", { name }).click();
+    await expect(page.getByRole("region", { name })).toBeInViewport();
+    await expect(nav.getByRole("link", { name })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
+  }
+  // An address with a section opens there.
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Pricing" }),
+  ).toBeInViewport();
+  await nav.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+});
+
+test("opens a use case's sample tables from its card", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("button", { name: "For sales" });
+  const other = page.getByRole("button", { name: "For founders" });
+  const table = page.getByRole("table", { name: /Deals/ });
+  await card.click();
+  await expect(card).toHaveAttribute("aria-expanded", "true");
+  await expect(table).toBeVisible();
+  await expect(other).toBeHidden();
+  // The card ends up over the table's top-left corner.
+  await expect
+    .poll(async () => {
+      const [over, under] = [
+        await card.boundingBox(),
+        await table.boundingBox(),
+      ];
+      return (
+        over &&
+        under &&
+        over.x < under.x &&
+        under.x < over.x + over.width &&
+        over.y < under.y &&
+        under.y < over.y + over.height
+      );
+    })
+    .toBe(true);
+  await page.getByRole("tab", { name: /Contacts/ }).click();
+  await expect(page.getByRole("table", { name: "Contacts" })).toBeVisible();
+  await expect(table).toBeHidden();
+  await card.click();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(other).toBeVisible();
+});
+
 test("updates the schema and live sidebar from an exact plan", async ({
   page,
 }, testInfo) => {
@@ -78,6 +145,32 @@ test("creates, updates, filters, and deletes a schema-derived record", async ({
   await page.getByRole("button", { name: /Delete / }).click();
   await page.getByRole("button", { name: "Delete record" }).click();
   await expect(page.getByText("No tasks yet")).toBeVisible();
+});
+
+test("keeps typing in a schema name field", async ({ page }) => {
+  await page.goto("/e2e-test?view=schema");
+  const field = page.getByLabel("Field name").first();
+  await field.click();
+  await field.press("End");
+  await page.keyboard.type("Text");
+  await expect(field).toHaveValue("titleText");
+  await expect(field).toBeFocused();
+});
+
+test("edits a record and its relations from its row", async ({ page }) => {
+  await page.goto("/e2e-test?view=entity&entity=tasks&relations=1");
+  await page.getByRole("cell", { name: "Linked task" }).click();
+  await expect(page.getByRole("heading", { name: "Edit Task" })).toBeVisible();
+  const note = page.getByRole("combobox", { name: "note" });
+  await expect(note).toHaveText("Linked note");
+  await note.click();
+  await page.getByRole("option", { name: "None" }).click();
+  await expect(note).toHaveText("None");
+  // The fixture leaves these out, but the schema requires them.
+  for (const field of ["createdAt", "updatedAt"])
+    await page.getByLabel(field).fill("2026-01-02T09:00");
+  await page.getByRole("button", { name: "Save record" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("deep-links relationships and highlights the target row", async ({

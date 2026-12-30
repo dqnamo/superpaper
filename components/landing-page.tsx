@@ -1,0 +1,212 @@
+import { CheckIcon } from "@phosphor-icons/react";
+import { BotIcon, DatabaseIcon, ServerIcon } from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { cn } from "@/helpers/classname-helper";
+import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
+import { CloudflareLogo, GitHubLogo } from "./brand-icons";
+import { LandingShell } from "./landing-shell";
+import { Signature } from "./signature";
+import { pill } from "./ui/pill";
+import { UseCases } from "./use-cases";
+
+/** A pill link that opens in a new tab. */
+function PillLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(pill.light, "h-9 px-4")}
+    >
+      {children}
+    </a>
+  );
+}
+
+/** Deploys a copy to the visitor's own Cloudflare account. */
+function DeployLink() {
+  return (
+    <PillLink href={DEPLOY_URL}>
+      <CloudflareLogo className="size-5" />
+      Deploy to Cloudflare
+    </PillLink>
+  );
+}
+
+function Hero() {
+  return (
+    <section
+      id="home"
+      className="scroll-mt-28 px-6 py-12 md:scroll-mt-0 md:px-12 md:py-24 lg:px-24"
+    >
+      <div className="flex flex-col items-start gap-5">
+        <div className="flex max-w-md flex-col gap-2">
+          <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
+            A portable and flexible database that you can connect to all your
+            agents.
+          </h1>
+          <p className="text-sm leading-6 text-grayscale-11 text-pretty">
+            Shape it like your work, use it from any browser, even offline, and
+            let every agent read and write it over MCP.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <DeployLink />
+          <PillLink href={REPO_URL}>
+            <GitHubLogo className="size-4" />
+            GitHub
+          </PillLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const FEATURES = [
+  {
+    icon: DatabaseIcon,
+    title: "It's a database",
+    body: "Make your own tables and fields, and link records to each other. Change them when your work changes.",
+  },
+  {
+    icon: ServerIcon,
+    title: "It's an MCP server",
+    body: "Your database has its own MCP address, so any app that supports MCP can use it.",
+  },
+  {
+    icon: BotIcon,
+    title: "It connects to your agents",
+    body: "Approve an agent, and it can read and write the same data you see. Undo anything it gets wrong.",
+  },
+];
+
+/** What Superpaper is, in three columns under the hero. */
+function Features() {
+  return (
+    <section
+      aria-label="Features"
+      className="px-6 pb-12 md:px-12 md:pb-24 lg:px-24"
+    >
+      <ul className="grid max-w-5xl gap-8 lg:grid-cols-3">
+        {FEATURES.map((feature) => (
+          <li key={feature.title}>
+            <PikaIcon icon={feature.icon} size={20} />
+            <h2 className="mt-3 text-sm font-medium leading-6">
+              {feature.title}
+            </h2>
+            <p className="mt-1 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
+              {feature.body}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Plan({
+  name,
+  note,
+  included,
+  action,
+}: {
+  name: string;
+  note: string;
+  included: string[];
+  action: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start px-3 py-8 md:px-6 lg:p-8">
+      <h3 className="text-sm font-medium">{name}</h3>
+      <p className="mt-2 flex items-baseline gap-2">
+        <span className="text-2xl font-medium tracking-[-0.02em]">$0</span>
+        <span className="text-sm text-grayscale-10">{note}</span>
+      </p>
+      <ul className="mt-5 mb-6 flex flex-1 flex-col gap-2.5 text-sm text-grayscale-11">
+        {included.map((item) => (
+          <li key={item} className="flex gap-2.5">
+            <CheckIcon
+              size={16}
+              className="mt-0.5 shrink-0 text-accent-9"
+              aria-hidden="true"
+            />
+            {item}
+          </li>
+        ))}
+      </ul>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * The plans, side by side between two lines that run down the whole section.
+ * The lines stand outside the page's text edge, so the text stays on it.
+ */
+function Pricing() {
+  return (
+    <section
+      id="pricing"
+      aria-labelledby="pricing-title"
+      className="scroll-mt-28 border-y px-3 md:scroll-mt-0 md:px-6 lg:px-16"
+    >
+      <div className="max-w-272 border-x">
+        <div className="px-3 py-10 md:px-6 lg:px-8">
+          <h2
+            id="pricing-title"
+            className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance"
+          >
+            Pricing
+          </h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
+            Superpaper is free during the beta. It is also open source, so you
+            can run your own copy.
+          </p>
+        </div>
+        <div className="grid divide-y border-t sm:grid-cols-2 sm:divide-x sm:divide-y-0 md:grid-cols-1 md:divide-x-0 md:divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <Plan
+            name="Hosted"
+            note="during the beta"
+            included={[
+              "Every feature",
+              "Nothing to set up: sign in with your email",
+              "Nightly backups",
+            ]}
+            action={
+              <Link to="/sign-in" className={cn(pill.light, "h-9 px-4")}>
+                Start for free
+              </Link>
+            }
+          />
+          <Plan
+            name="Run your own"
+            note="open source"
+            included={[
+              "Every feature, with the full source code",
+              "Your data stays in your own Cloudflare account",
+              "Runs on Cloudflare's Workers Free plan",
+            ]}
+            action={<DeployLink />}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The homepage for signed-out visitors, all on one page. */
+export function LandingPage() {
+  return (
+    <LandingShell>
+      <Hero />
+      <Features />
+      <UseCases />
+      <Pricing />
+      <footer className="px-6 py-12 md:px-12 lg:px-24">
+        <Signature />
+      </footer>
+    </LandingShell>
+  );
+}

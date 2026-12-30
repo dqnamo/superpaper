@@ -1,5 +1,14 @@
-import { PlusIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import {
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  DatabaseIcon,
+  DeleteDustbin01Icon,
+  LinkChainHorizontalIcon,
+  PlusIcon,
+} from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
+import { Fragment, useMemo, useState } from "react";
+import { cn } from "@/helpers/classname-helper";
 import { apiRequest } from "@/lib/api-client";
 import type {
   FieldSpec,
@@ -9,11 +18,12 @@ import type {
   SchemaSpec,
 } from "@/lib/schema/spec";
 import { FIELD_TYPES } from "@/lib/schema/spec";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import { Dialog } from "./ui/dialog";
-import { Field } from "./ui/field";
-import { Select } from "./ui/select";
-import { Badge } from "./ui/status";
+import { Field, inlineControl } from "./ui/field";
+import { ErrorNote, Page } from "./ui/page";
+import { inlineTrigger, StringSelect } from "./ui/select";
 
 const blankField = (): FieldSpec => ({
   name: "field",
@@ -22,6 +32,51 @@ const blankField = (): FieldSpec => ({
   indexed: false,
   unique: false,
 });
+
+const FLAGS = ["optional", "indexed", "unique"] as const;
+
+/** One field per row; on a phone, each row folds into two lines. */
+const FIELD_GRID =
+  "grid grid-cols-[minmax(0,1fr)_7rem_1.75rem] items-center gap-x-2 md:grid-cols-[minmax(0,1fr)_8rem_repeat(3,4.5rem)_1.75rem]";
+
+/** A bordered box of rows, with a line between each. */
+const BOX = "divide-y overflow-hidden rounded-xl border";
+
+function DeleteButton(props: React.ComponentProps<typeof IconButton>) {
+  return (
+    <IconButton className="hover:bg-red-3 hover:text-red-11" {...props}>
+      <PikaIcon icon={DeleteDustbin01Icon} size={14} />
+    </IconButton>
+  );
+}
+
+/** A part of the schema page: its title, what it is, and a way to add one. */
+function SchemaSection({
+  title,
+  intro,
+  action,
+  children,
+}: {
+  title: string;
+  intro: string;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-12">
+      <div className="flex items-end justify-between gap-4">
+        <div className="max-w-md">
+          <h2 className="text-sm font-medium leading-6">{title}</h2>
+          <p className="text-sm leading-6 text-grayscale-11 text-pretty">
+            {intro}
+          </p>
+        </div>
+        {action}
+      </div>
+      <div className="mt-4 empty:hidden">{children}</div>
+    </section>
+  );
+}
 
 export function SchemaPage({
   schema,
@@ -101,22 +156,16 @@ export function SchemaPage({
     }
   }
 
+  const entityNames = draft.entities.map((entity) => entity.name);
+
   return (
-    <div className="mx-auto max-w-6xl p-5 md:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="font-mono text-xs text-accent-10">SCHEMA</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            Shape your database
-          </h1>
-          <p className="mt-1 max-w-xl text-sm leading-6 text-grayscale-10">
-            Entities become pages in the sidebar. Preview every migration before
-            it changes your data.
-          </p>
-        </div>
-        <div className="flex gap-2">
+    <Page
+      title="Schema"
+      intro="Entities become pages in the sidebar. Preview every migration before it changes your data."
+      actions={
+        <>
           <Button
-            variant="secondary"
+            variant="quiet"
             disabled={!dirty || busy}
             onClick={() => {
               setDraft(structuredClone(schema));
@@ -128,27 +177,26 @@ export function SchemaPage({
           <Button disabled={!dirty || busy} onClick={preview}>
             {busy ? "Planning…" : "Preview changes"}
           </Button>
-        </div>
-      </div>
-      {error && (
-        <p
-          role="alert"
-          className="mt-5 rounded-lg border border-red-7 bg-red-3 px-3 py-2 text-sm text-red-10"
-        >
-          {error}
-        </p>
-      )}
+        </>
+      }
+    >
+      {error && <ErrorNote className="mt-6">{error}</ErrorNote>}
       <div className="mt-8 space-y-4">
         {draft.entities.map((entity, entityIndex) => (
           <section
-            // biome-ignore lint/suspicious/noArrayIndexKey: Draft entities have no persisted IDs before the migration is applied.
-            key={`${entity.name}-${entityIndex}`}
-            className="overflow-hidden rounded-xl border border-grayscale-4 bg-grayscale-2"
+            // biome-ignore lint/suspicious/noArrayIndexKey: Draft entities have no persisted IDs, and a key from the name would drop focus while typing it.
+            key={entityIndex}
+            className={BOX}
           >
-            <div className="flex items-center gap-3 border-b border-grayscale-4 px-4 py-3">
+            <div className="flex h-12 items-center gap-1.5 pr-3 pl-4">
+              <PikaIcon
+                icon={DatabaseIcon}
+                size={16}
+                className="shrink-0 text-grayscale-9"
+              />
               <Field.Control
                 aria-label="Entity name"
-                className="max-w-52 font-mono font-medium"
+                className={cn(inlineControl, "max-w-60 font-medium")}
                 value={entity.name}
                 onChange={(event) =>
                   updateEntity(entityIndex, (item) => {
@@ -156,10 +204,11 @@ export function SchemaPage({
                   })
                 }
               />
-              <Badge>{entity.fields.length} fields</Badge>
-              <Button
-                className="ml-auto"
-                variant="ghost"
+              <span className="mr-1 ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] text-grayscale-9">
+                {entity.fields.length}{" "}
+                {entity.fields.length === 1 ? "field" : "fields"}
+              </span>
+              <DeleteButton
                 aria-label={`Delete ${entity.name}`}
                 onClick={() =>
                   setDraft((current) => ({
@@ -174,102 +223,98 @@ export function SchemaPage({
                     ),
                   }))
                 }
-              >
-                <TrashIcon size={15} />
-              </Button>
+              />
             </div>
-            <div className="divide-y divide-grayscale-4">
-              {entity.fields.map((field, fieldIndex) => (
-                <div
-                  // biome-ignore lint/suspicious/noArrayIndexKey: Draft fields have no persisted IDs before the migration is applied.
-                  key={`${field.name}-${fieldIndex}`}
-                  className="grid items-center gap-3 px-4 py-3 md:grid-cols-[minmax(140px,1fr)_140px_repeat(3,80px)_32px]"
-                >
-                  <Field.Control
-                    aria-label="Field name"
-                    className="font-mono"
-                    value={field.name}
-                    onChange={(event) =>
-                      updateEntity(entityIndex, (item) => {
-                        item.fields[fieldIndex].name = event.target.value;
-                      })
-                    }
-                  />
-                  <Select.Root
-                    value={field.type}
-                    onValueChange={(value) =>
-                      updateEntity(entityIndex, (item) => {
-                        item.fields[fieldIndex].type =
-                          value as FieldSpec["type"];
-                      })
-                    }
-                  >
-                    <Select.Trigger>
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.Portal>
-                      <Select.Positioner sideOffset={6}>
-                        <Select.Popup>
-                          {FIELD_TYPES.map((type) => (
-                            <Select.Item key={type} value={type}>
-                              <Select.ItemText>{type}</Select.ItemText>
-                            </Select.Item>
-                          ))}
-                        </Select.Popup>
-                      </Select.Positioner>
-                    </Select.Portal>
-                  </Select.Root>
-                  {(["optional", "indexed", "unique"] as const).map((flag) => (
+            <div
+              aria-hidden="true"
+              className={cn(
+                FIELD_GRID,
+                "h-8 pr-3 pl-4 font-mono text-[11px] text-grayscale-9 max-md:hidden",
+              )}
+            >
+              <span className="pl-2">field</span>
+              <span className="pl-2">type</span>
+              {FLAGS.map((flag) => (
+                <span key={flag} className="text-center">
+                  {flag}
+                </span>
+              ))}
+            </div>
+            {entity.fields.map((field, fieldIndex) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: Draft fields have no persisted IDs, and a key from the name would drop focus while typing it.
+                key={fieldIndex}
+                className={cn(FIELD_GRID, "py-1 pr-3 pl-4")}
+              >
+                <Field.Control
+                  aria-label="Field name"
+                  className={inlineControl}
+                  value={field.name}
+                  onChange={(event) =>
+                    updateEntity(entityIndex, (item) => {
+                      item.fields[fieldIndex].name = event.target.value;
+                    })
+                  }
+                />
+                <StringSelect
+                  label={`Type of ${field.name}`}
+                  value={field.type}
+                  options={FIELD_TYPES}
+                  onChange={(type) =>
+                    updateEntity(entityIndex, (item) => {
+                      item.fields[fieldIndex].type = type;
+                    })
+                  }
+                  className={cn(inlineTrigger, "text-grayscale-11")}
+                />
+                <div className="flex gap-5 px-2 py-1.5 max-md:order-last max-md:col-span-full md:contents">
+                  {FLAGS.map((flag) => (
+                    // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the control
                     <label
                       key={flag}
-                      className="flex items-center gap-2 text-xs text-grayscale-10"
+                      className="flex cursor-pointer items-center justify-center gap-2 text-xs text-grayscale-10 md:h-8"
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={field[flag]}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           updateEntity(entityIndex, (item) => {
-                            item.fields[fieldIndex][flag] =
-                              event.target.checked;
-                            if (flag === "unique" && event.target.checked)
+                            item.fields[fieldIndex][flag] = checked;
+                            if (flag === "unique" && checked)
                               item.fields[fieldIndex].indexed = true;
                           })
                         }
                       />
-                      {flag}
+                      <span className="md:sr-only">{flag}</span>
                     </label>
                   ))}
-                  <Button
-                    variant="ghost"
-                    aria-label={`Delete ${field.name}`}
-                    onClick={() =>
-                      updateEntity(entityIndex, (item) => {
-                        item.fields.splice(fieldIndex, 1);
-                      })
-                    }
-                  >
-                    <TrashIcon size={14} />
-                  </Button>
                 </div>
-              ))}
-            </div>
-            <div className="p-3">
+                <DeleteButton
+                  aria-label={`Delete ${field.name}`}
+                  onClick={() =>
+                    updateEntity(entityIndex, (item) => {
+                      item.fields.splice(fieldIndex, 1);
+                    })
+                  }
+                />
+              </div>
+            ))}
+            <div className="px-3 py-1.5">
               <Button
-                variant="ghost"
+                variant="quiet"
+                className="px-3"
                 onClick={() =>
                   updateEntity(entityIndex, (item) =>
                     item.fields.push(blankField()),
                   )
                 }
               >
-                <PlusIcon size={14} />
+                <PikaIcon icon={PlusIcon} size={14} />
                 Add field
               </Button>
             </div>
           </section>
         ))}
         <Button
-          variant="secondary"
           onClick={() =>
             setDraft((current) => ({
               ...current,
@@ -283,20 +328,15 @@ export function SchemaPage({
             }))
           }
         >
-          <PlusIcon size={15} />
+          <PikaIcon icon={PlusIcon} size={14} />
           Add entity
         </Button>
       </div>
-      <section className="mt-10">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-semibold">Relations</h2>
-            <p className="mt-1 text-sm text-grayscale-10">
-              Links connect records across entity pages.
-            </p>
-          </div>
+      <SchemaSection
+        title="Relations"
+        intro="Links connect records across entity pages."
+        action={
           <Button
-            variant="secondary"
             onClick={() => {
               const first = draft.entities[0]?.name;
               const second = draft.entities[1]?.name ?? first;
@@ -314,87 +354,78 @@ export function SchemaPage({
               }));
             }}
           >
-            <PlusIcon size={14} />
+            <PikaIcon icon={PlusIcon} size={14} />
             Add relation
           </Button>
-        </div>
-        <div className="mt-4 space-y-2">
-          {draft.links.map((link, index) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: Draft relations have no persisted IDs before the migration is applied.
-              key={`${link.name}-${index}`}
-              className="rounded-xl border border-grayscale-4 bg-grayscale-2 p-3"
-            >
-              <div className="flex items-center gap-3">
-                <Field.Control
-                  className="max-w-64 font-mono font-medium"
-                  value={link.name}
-                  aria-label="Relation name"
-                  onChange={(event) =>
-                    setDraft((current) => {
-                      const next = structuredClone(current);
-                      next.links[index].name = event.target.value;
-                      return next;
-                    })
-                  }
-                />
-                <Button
-                  className="ml-auto"
-                  variant="ghost"
-                  aria-label={`Delete ${link.name}`}
-                  onClick={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      links: current.links.filter(
-                        (_, itemIndex) => itemIndex !== index,
-                      ),
-                    }))
-                  }
-                >
-                  <TrashIcon size={14} />
-                </Button>
+        }
+      >
+        {draft.links.length > 0 && (
+          <div className={BOX}>
+            {draft.links.map((link, index) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: Draft relations have no persisted IDs, and a key from the name would drop focus while typing it.
+                key={index}
+                className="grid grid-cols-[minmax(0,1fr)_1.75rem] items-start gap-x-2 gap-y-1 py-2 pr-3 pl-4 lg:grid-cols-[13rem_minmax(0,1fr)_1.75rem]"
+              >
+                <div className="flex items-center gap-1.5">
+                  <PikaIcon
+                    icon={LinkChainHorizontalIcon}
+                    size={16}
+                    className="shrink-0 text-grayscale-9"
+                  />
+                  <Field.Control
+                    className={cn(inlineControl, "font-medium")}
+                    value={link.name}
+                    aria-label="Relation name"
+                    onChange={(event) =>
+                      setDraft((current) => {
+                        const next = structuredClone(current);
+                        next.links[index].name = event.target.value;
+                        return next;
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-1 max-lg:order-last max-lg:col-span-full">
+                  {(["forward", "reverse"] as const).map((direction) => (
+                    <RelationSideEditor
+                      key={direction}
+                      title={direction === "forward" ? "Forward" : "Reverse"}
+                      side={link[direction]}
+                      entities={entityNames}
+                      onChange={(side) =>
+                        setDraft((current) => {
+                          const next = structuredClone(current);
+                          next.links[index][direction] = side;
+                          return next;
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+                <div className="flex h-8 items-center">
+                  <DeleteButton
+                    aria-label={`Delete ${link.name}`}
+                    onClick={() =>
+                      setDraft((current) => ({
+                        ...current,
+                        links: current.links.filter(
+                          (_, itemIndex) => itemIndex !== index,
+                        ),
+                      }))
+                    }
+                  />
+                </div>
               </div>
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
-                <RelationSideEditor
-                  title="Forward"
-                  side={link.forward}
-                  entities={draft.entities.map((entity) => entity.name)}
-                  onChange={(side) =>
-                    setDraft((current) => {
-                      const next = structuredClone(current);
-                      next.links[index].forward = side;
-                      return next;
-                    })
-                  }
-                />
-                <RelationSideEditor
-                  title="Reverse"
-                  side={link.reverse}
-                  entities={draft.entities.map((entity) => entity.name)}
-                  onChange={(side) =>
-                    setDraft((current) => {
-                      const next = structuredClone(current);
-                      next.links[index].reverse = side;
-                      return next;
-                    })
-                  }
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="mt-10">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="font-semibold">Rename mappings</h2>
-            <p className="mt-1 text-sm text-grayscale-10">
-              Preserve data when a field or relation label changes. Use the
-              exact entity.field path before and after the rename.
-            </p>
+            ))}
           </div>
+        )}
+      </SchemaSection>
+      <SchemaSection
+        title="Rename mappings"
+        intro="Preserve data when a field or relation label changes. Use the exact entity.field path before and after the rename."
+        action={
           <Button
-            variant="secondary"
             onClick={() =>
               setRenames((current) => [
                 ...current,
@@ -402,61 +433,58 @@ export function SchemaPage({
               ])
             }
           >
-            <PlusIcon size={14} />
+            <PikaIcon icon={PlusIcon} size={14} />
             Add rename
           </Button>
-        </div>
-        <div className="mt-4 space-y-2">
-          {renames.map((rename, index) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: Rename mappings are local draft rows without IDs.
-              key={`${rename.from}-${rename.to}-${index}`}
-              className="grid items-center gap-2 rounded-xl border border-grayscale-4 bg-grayscale-2 p-3 md:grid-cols-[1fr_auto_1fr_36px]"
-            >
-              <Field.Control
-                aria-label="Rename from"
-                className="font-mono"
-                value={rename.from}
-                onChange={(event) =>
-                  setRenames((current) =>
-                    current.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? { ...item, from: event.target.value }
-                        : item,
-                    ),
-                  )
-                }
-              />
-              <span className="text-xs text-grayscale-9">to</span>
-              <Field.Control
-                aria-label="Rename to"
-                className="font-mono"
-                value={rename.to}
-                onChange={(event) =>
-                  setRenames((current) =>
-                    current.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? { ...item, to: event.target.value }
-                        : item,
-                    ),
-                  )
-                }
-              />
-              <Button
-                variant="ghost"
-                aria-label="Remove rename"
-                onClick={() =>
-                  setRenames((current) =>
-                    current.filter((_, itemIndex) => itemIndex !== index),
-                  )
-                }
+        }
+      >
+        {renames.length > 0 && (
+          <div className={BOX}>
+            {renames.map((rename, index) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: Rename mappings are local draft rows without IDs.
+                key={index}
+                className="flex items-center gap-1.5 py-1 pr-3 pl-2.5"
               >
-                <TrashIcon size={14} />
-              </Button>
-            </div>
-          ))}
-        </div>
-      </section>
+                {(["from", "to"] as const).map((end) => (
+                  <Fragment key={end}>
+                    {end === "to" && (
+                      <PikaIcon
+                        icon={ArrowRightIcon}
+                        size={14}
+                        className="shrink-0 text-grayscale-9"
+                      />
+                    )}
+                    <Field.Control
+                      aria-label={`Rename ${end}`}
+                      className={cn(inlineControl, "font-mono text-xs")}
+                      value={rename[end]}
+                      onChange={(event) => {
+                        const { value } = event.target;
+                        setRenames((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, [end]: value }
+                              : item,
+                          ),
+                        );
+                      }}
+                    />
+                  </Fragment>
+                ))}
+                <DeleteButton
+                  aria-label="Remove rename"
+                  onClick={() =>
+                    setRenames((current) =>
+                      current.filter((_, itemIndex) => itemIndex !== index),
+                    )
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </SchemaSection>
       <Dialog.Root
         open={Boolean(plan)}
         onOpenChange={(open) => {
@@ -466,7 +494,7 @@ export function SchemaPage({
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Popup>
-            <div className="border-b border-grayscale-4 p-5">
+            <div className="border-b px-5 py-4">
               <Dialog.Title>Review schema changes</Dialog.Title>
               <Dialog.Description className="mt-1">
                 This exact plan expires in ten minutes and is rejected if the
@@ -475,35 +503,39 @@ export function SchemaPage({
             </div>
             <div className="overflow-y-auto p-5">
               {plan?.destructive && (
-                <div className="mb-4 rounded-lg border border-red-7 bg-red-3 p-3 text-sm text-red-10">
+                <div className="mb-5 rounded-xl bg-red-2 p-3.5 text-sm text-red-11">
                   <div className="flex gap-3">
-                    <WarningIcon className="mt-0.5 shrink-0" size={17} />
+                    <PikaIcon
+                      icon={AlertTriangleIcon}
+                      className="mt-0.5 shrink-0"
+                      size={16}
+                    />
                     <span>
                       This plan removes data or changes a constraint. Review
                       each step carefully.
                     </span>
                   </div>
-                  <label className="mt-3 flex items-center gap-2 border-t border-red-7/50 pt-3 font-medium">
-                    <input
-                      type="checkbox"
+                  {/* biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the control */}
+                  <label className="mt-3 flex cursor-pointer items-center gap-2.5 border-t border-red-4 pt-3 font-medium">
+                    <Checkbox
                       checked={confirmDestructive}
-                      onChange={(event) =>
-                        setConfirmDestructive(event.target.checked)
+                      onCheckedChange={(checked) =>
+                        setConfirmDestructive(checked)
                       }
                     />
                     I understand that data can be lost.
                   </label>
                 </div>
               )}
-              <ol className="space-y-2">
+              <ol className="divide-y">
                 {plan?.steps.length ? (
                   plan.steps.map((step, index) => (
                     <li
                       // biome-ignore lint/suspicious/noArrayIndexKey: Plan steps are immutable and can repeat descriptions.
                       key={`${step}-${index}`}
-                      className="flex gap-3 rounded-lg bg-grayscale-3 p-3 text-sm"
+                      className="flex items-baseline gap-3 py-2.5 text-sm first:pt-0 last:pb-0"
                     >
-                      <span className="font-mono text-xs text-grayscale-9">
+                      <span className="font-mono text-[11px] text-grayscale-9">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <span>{step}</span>
@@ -516,12 +548,12 @@ export function SchemaPage({
                 )}
               </ol>
             </div>
-            <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">
-              <Dialog.Close render={<Button variant="secondary" />}>
+            <Dialog.Actions>
+              <Dialog.Close render={<Button variant="quiet" />}>
                 Cancel
               </Dialog.Close>
               <Button
-                variant={plan?.destructive ? "danger" : "primary"}
+                variant={plan?.destructive ? "danger" : "light"}
                 disabled={
                   busy ||
                   !plan?.steps.length ||
@@ -535,11 +567,11 @@ export function SchemaPage({
                     ? "Apply destructive changes"
                     : "Apply changes"}
               </Button>
-            </div>
+            </Dialog.Actions>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+    </Page>
   );
 }
 
@@ -554,46 +586,33 @@ function RelationSideEditor({
   entities: string[];
   onChange: (side: LinkSideSpec) => void;
 }) {
-  const controlClass =
-    "h-8 rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4 dark:bg-grayscale-2";
+  const word = "shrink-0 text-grayscale-9";
+  // Reads as a sentence: "Each tasks has one called note".
   return (
-    <div className="rounded-lg bg-grayscale-3 p-3">
-      <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">
-        {title}
-      </p>
-      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_100px]">
-        <select
-          aria-label={`${title} entity`}
-          className={controlClass}
-          value={side.entity}
-          onChange={(event) =>
-            onChange({ ...side, entity: event.target.value })
-          }
-        >
-          {entities.map((entity) => (
-            <option key={entity} value={entity}>
-              {entity}
-            </option>
-          ))}
-        </select>
-        <Field.Control
-          aria-label={`${title} label`}
-          className="font-mono"
-          value={side.label}
-          onChange={(event) => onChange({ ...side, label: event.target.value })}
-        />
-        <select
-          aria-label={`${title} cardinality`}
-          className={controlClass}
-          value={side.has}
-          onChange={(event) =>
-            onChange({ ...side, has: event.target.value as "one" | "many" })
-          }
-        >
-          <option value="one">one</option>
-          <option value="many">many</option>
-        </select>
-      </div>
+    <div className="flex flex-wrap items-center gap-x-1 text-sm">
+      <span className={cn(word, "max-sm:hidden")}>Each</span>
+      <StringSelect
+        label={`${title} entity`}
+        value={side.entity}
+        options={entities}
+        onChange={(entity) => onChange({ ...side, entity })}
+        className={cn(inlineTrigger, "max-w-36")}
+      />
+      <span className={word}>has</span>
+      <StringSelect
+        label={`${title} cardinality`}
+        value={side.has}
+        options={["one", "many"]}
+        onChange={(has) => onChange({ ...side, has })}
+        className={inlineTrigger}
+      />
+      <span className={word}>called</span>
+      <Field.Control
+        aria-label={`${title} label`}
+        className={cn(inlineControl, "w-20 sm:w-32")}
+        value={side.label}
+        onChange={(event) => onChange({ ...side, label: event.target.value })}
+      />
     </div>
   );
 }

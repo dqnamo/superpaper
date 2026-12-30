@@ -17,9 +17,9 @@ export default function HomeRoute() {
 
   if (!first) {
     return (
-      <div className="grid min-h-72 place-items-center p-6 text-center">
+      <div className="grid min-h-full place-items-center p-6 text-center">
         <div className="max-w-md">
-          <h1 className="text-sm font-semibold">Your schema is empty</h1>
+          <h1 className="text-sm font-medium">Your schema is empty</h1>
           <p className="mt-1 text-sm text-grayscale-10">
             Add your first entity to start storing records.
           </p>
@@ -32,7 +32,7 @@ export default function HomeRoute() {
   }
 
   return (
-    <div className="grid min-h-72 place-items-center">
+    <div className="grid min-h-full place-items-center">
       <Spinner className="size-5" />
     </div>
   );

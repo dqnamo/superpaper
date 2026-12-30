@@ -1,9 +1,11 @@
-import { TrashIcon } from "@phosphor-icons/react";
+import { DeleteDustbin01Icon } from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
 import { type FormEvent, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Field } from "./ui/field";
+import { ErrorNote } from "./ui/page";
 
 export function DeleteAccountDialog({
   email,
@@ -56,10 +58,8 @@ export function DeleteAccountDialog({
         }
       }}
     >
-      <Dialog.Trigger
-        render={<Button variant="secondary" className="shrink-0 text-red-10" />}
-      >
-        <TrashIcon size={15} />
+      <Dialog.Trigger render={<Button variant="danger" />}>
+        <PikaIcon icon={DeleteDustbin01Icon} size={14} />
         Delete account…
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -97,19 +97,12 @@ export function DeleteAccountDialog({
                     disabled={busy}
                   />
                 </Field.Root>
-                {error && (
-                  <p
-                    role="alert"
-                    className="mt-4 rounded-lg bg-red-3 px-3 py-2 text-sm text-red-10"
-                  >
-                    {error}
-                  </p>
-                )}
+                {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
               </div>
-              <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">
+              <Dialog.Actions>
                 <Dialog.Close
                   render={
-                    <Button type="button" variant="secondary" disabled={busy} />
+                    <Button type="button" variant="quiet" disabled={busy} />
                   }
                 >
                   Cancel
@@ -121,7 +114,7 @@ export function DeleteAccountDialog({
                 >
                   {busy ? "Deleting…" : "Delete account"}
                 </Button>
-              </div>
+              </Dialog.Actions>
             </form>
           )}
         </Dialog.Popup>
