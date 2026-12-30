@@ -141,7 +141,7 @@ function Plan({
 }
 
 /**
- * The plans, side by side between two lines that run down the whole section.
+ * The plans, side by side between two lines that run down from the section's top.
  * The lines stand outside the page's text edge, so the text stays on it.
  */
 function Pricing() {
@@ -149,7 +149,7 @@ function Pricing() {
     <section
       id="pricing"
       aria-labelledby="pricing-title"
-      className="scroll-mt-28 border-t px-3 md:scroll-mt-0 md:px-6 lg:px-16"
+      className="scroll-mt-28 border-t px-3 pb-12 md:scroll-mt-0 md:px-6 md:pb-24 lg:px-16"
     >
       <div className="max-w-272 border-x">
         <div className="px-3 pt-16 pb-10 md:px-6 md:pt-24 lg:px-8">
@@ -190,10 +190,6 @@ function Pricing() {
             action={<DeployLink />}
           />
         </div>
-        <p className="px-3 pt-6 pb-16 text-xs leading-5 text-grayscale-10 text-pretty md:px-6 md:pb-24 lg:px-8">
-          If your own copy outgrows the free plan, you pay Cloudflare directly
-          for its paid plan.
-        </p>
       </div>
     </section>
   );
