@@ -19,7 +19,7 @@ function Label({
 }: React.ComponentProps<typeof BaseField.Label>) {
   return (
     <BaseField.Label
-      className={cn("text-sm font-medium text-grayscale-11", className)}
+      className={cn("text-sm font-medium text-grayscale-12", className)}
       {...props}
     />
   );
@@ -32,7 +32,7 @@ function Control({
   return (
     <BaseField.Control
       className={cn(
-        "min-h-8 w-full rounded-lg border border-grayscale-5 bg-grayscale-1 px-2.5 text-sm text-grayscale-12 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-grayscale-9 hover:border-grayscale-7 focus:border-accent-8 focus:ring-2 focus:ring-accent-4",
+        "min-h-9 w-full rounded-lg border border-grayscale-5 bg-white px-3 text-sm text-grayscale-12 outline-none transition-[background-color,border-color,box-shadow] duration-150 placeholder:text-grayscale-9 hover:border-grayscale-7 focus:border-accent-8 focus:ring-3 focus:ring-accent-3",
         className,
       )}
       {...props}
@@ -51,6 +51,13 @@ function Description({
     />
   );
 }
+
+/**
+ * An input that looks like plain text until it is hovered or focused, for
+ * editing in a list or table.
+ */
+export const inlineControl =
+  "min-h-8 rounded-md border-transparent bg-transparent px-2 hover:border-transparent hover:bg-grayscale-2 focus:border-accent-8 focus:bg-white";
 
 export const Field = {
   Root,

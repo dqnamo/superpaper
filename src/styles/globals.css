@@ -39,7 +39,7 @@
 }
 
 @theme inline {
-  --color-background: var(--grayscale-1);
+  --color-background: var(--grayscale-0);
   --color-foreground: var(--grayscale-12);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
@@ -70,6 +70,7 @@
   --color-accent-12: var(--accent-12);
   --color-red-2: var(--red-2);
   --color-red-3: var(--red-3);
+  --color-red-4: var(--red-4);
   --color-red-6: var(--red-6);
   --color-red-7: var(--red-7);
   --color-red-9: var(--red-9);
@@ -80,10 +81,6 @@
   --color-green-11: var(--green-11);
 }
 
-* {
-  border-color: var(--grayscale-4);
-}
-
 html,
 body {
   min-height: 100%;
@@ -91,12 +88,17 @@ body {
 
 body {
   margin: 0;
-  background: var(--grayscale-1);
+  background: var(--grayscale-0);
   color: var(--grayscale-12);
 }
 
-/* In the base layer, so utilities like text-sm on a button still apply. */
+/* In the base layer, so utilities like border-red-6 or text-sm still apply. */
 @layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--grayscale-3);
+  }
   button,
   input,
   textarea,

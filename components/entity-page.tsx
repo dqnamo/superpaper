@@ -1,14 +1,24 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
-  ArrowCounterClockwiseIcon,
+  ArrowDownIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
-  ArrowsDownUpIcon,
-  MagnifyingGlassIcon,
-  NotePencilIcon,
+  ArrowUpIcon,
+  DatabaseIcon,
+  DeleteDustbin01Icon,
+  PencilEditIcon,
   PlusIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+  SearchIcon,
+} from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation } from "react-router";
 import type { DataClient } from "@/lib/data/client";
 import { newId as id } from "@/lib/data/ids";
@@ -19,10 +29,13 @@ import type {
   LinkSpec,
   SchemaSpec,
 } from "@/lib/schema/spec";
-import { Button, ButtonLink } from "./ui/button";
+import { Button, ButtonLink, IconButton } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import { AlertDialog, Dialog } from "./ui/dialog";
 import { Field } from "./ui/field";
-import { Select } from "./ui/select";
+import { ErrorNote } from "./ui/page";
+import { Select, StringSelect } from "./ui/select";
+import { Spinner, StatusBadge } from "./ui/status";
 import { Table } from "./ui/table";
 
 type RecordValue = { id: string; [key: string]: unknown };
@@ -41,6 +54,71 @@ function useHighlightedRecordId(): string | undefined {
     // Leave malformed, manually entered fragments untouched.
   }
   return hash.startsWith("record-") ? hash.slice(7) : undefined;
+}
+
+const TITLES = ["title", "name", "label", "subject"];
+const BOOKKEEPING = ["createdAt", "updatedAt"];
+
+/** The field that says what a record is, such as its title or name. */
+function titleField(entity: EntitySpec): FieldSpec | undefined {
+  const strings = entity.fields.filter((field) => field.type === "string");
+  return (
+    strings.find((field) => TITLES.includes(field.name)) ??
+    strings.find((field) => !field.optional && field.name !== "status") ??
+    strings[0]
+  );
+}
+
+/**
+ * The fields in reading order, as a schema lists them alphabetically: the
+ * title, the status, the rest, then dates.
+ */
+function orderFields(entity: EntitySpec): FieldSpec[] {
+  const title = titleField(entity);
+  const rank = (field: FieldSpec) =>
+    field === title
+      ? 0
+      : field.name === "status"
+        ? 1
+        : BOOKKEEPING.includes(field.name)
+          ? 4
+          : field.type === "date"
+            ? 3
+            : 2;
+  return [...entity.fields].sort((a, b) => rank(a) - rank(b));
+}
+
+/** Short enough for a table cell; the full date is in the cell's title. */
+function shortDate(value: unknown): string {
+  const date = new Date(value as string | number | Date);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat(
+    undefined,
+    date.getFullYear() === new Date().getFullYear()
+      ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }
+      : { dateStyle: "medium" },
+  ).format(date);
+}
+
+/** A field's value in the table: the title stands out. */
+function FieldValue({
+  value,
+  field,
+  title,
+}: {
+  value: unknown;
+  field: FieldSpec;
+  title: boolean;
+}) {
+  const text = displayValue(value, field);
+  if (text === "—") return <span className="text-grayscale-8">—</span>;
+  if (field.name === "status" && field.type === "string")
+    return <StatusBadge value={text} />;
+  if (field.type === "json")
+    return <span className="font-mono text-xs">{text}</span>;
+  if (field.type === "date") return shortDate(value);
+  if (title) return <span className="text-grayscale-12">{text}</span>;
+  return text;
 }
 
 function displayValue(value: unknown, field: FieldSpec): string {
@@ -80,7 +158,7 @@ export function EntityPage({
     direction: "asc" | "desc";
   }>();
   const [filterField, setFilterField] = useState(
-    entity.fields.find((field) => field.indexed)?.name ?? "",
+    orderFields(entity).find((field) => field.indexed)?.name ?? "",
   );
   const [filterValue, setFilterValue] = useState("");
   const [editing, setEditing] = useState<RecordValue | null | undefined>();
@@ -92,7 +170,12 @@ export function EntityPage({
     [entity.name, schema],
   );
   const pageSize = 50;
-  const visibleFields = entity.fields;
+  const fields = useMemo(() => orderFields(entity), [entity]);
+  const title = titleField(entity);
+  const filterable = fields.filter((field) => field.indexed);
+  // Relations come before the dates, which matter least.
+  const dates = fields.filter((field) => field.type === "date");
+  const content = fields.filter((field) => field.type !== "date");
   const query = useMemo(() => {
     const relationQueries = Object.fromEntries(
       relations.map((relation) => [relation.label, {}]),
@@ -113,7 +196,13 @@ export function EntityPage({
       let value: unknown = filterValue;
       if (field?.type === "number") value = Number(filterValue);
       if (field?.type === "boolean") value = filterValue === "true";
-      if (field?.type === "date") value = new Date(filterValue);
+      if (field?.type === "date") {
+        // The whole of that day, where the person is.
+        const start = new Date(`${filterValue}T00:00`);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 1);
+        value = { $gte: start.toISOString(), $lt: end.toISOString() };
+      }
       clauses.push({
         [filterField]:
           field?.type === "string" ? { $ilike: `%${filterValue}%` } : value,
@@ -156,7 +245,14 @@ export function EntityPage({
     centeredRecordId.current = highlightedRecordId;
   }, [highlightedRecordId, records]);
 
-  function editRecord(record: RecordValue) {
+  const filterType = entity.fields.find(
+    (field) => field.name === filterField,
+  )?.type;
+
+  /** A click anywhere on a row edits it, unless it was on a link or button. */
+  function clickRow(event: React.MouseEvent, record: RecordValue) {
+    if ((event.target as Element).closest("a, button")) return;
+    if (window.getSelection()?.toString()) return;
     setEditing(record);
   }
 
@@ -199,80 +295,75 @@ export function EntityPage({
     return () => clearTimeout(timer);
   }, [deleted, restoring]);
 
+  const fieldHead = (field: FieldSpec) => {
+    const sorted = sort?.field === field.name ? sort.direction : undefined;
+    return (
+      <Table.Head
+        key={field.name}
+        aria-sort={sorted && (sorted === "asc" ? "ascending" : "descending")}
+      >
+        {field.indexed ? (
+          <button
+            type="button"
+            className="group/sort inline-flex cursor-pointer items-center gap-1 rounded-sm outline-none transition-colors duration-150 hover:text-grayscale-12 focus-visible:ring-2 focus-visible:ring-accent-8"
+            onClick={() =>
+              setSort({
+                field: field.name,
+                direction: sorted === "asc" ? "desc" : "asc",
+              })
+            }
+          >
+            {field.name}
+            <PikaIcon
+              icon={sorted === "desc" ? ArrowDownIcon : ArrowUpIcon}
+              size={11}
+              className={
+                sorted
+                  ? "text-accent-11"
+                  : "opacity-0 group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
+              }
+            />
+          </button>
+        ) : (
+          field.name
+        )}
+      </Table.Head>
+    );
+  };
+  const fieldCell = (record: RecordValue) => (field: FieldSpec) => (
+    <Table.Cell
+      key={field.name}
+      title={displayValue(record[field.name], field)}
+    >
+      <FieldValue
+        value={record[field.name]}
+        field={field}
+        title={field === title}
+      />
+    </Table.Cell>
+  );
+
+  const allHref = `/entities/${encodeURIComponent(entity.name)}`;
+  const paged = offset > 0 || records.length === pageSize;
+
   return (
-    <div className="flex min-h-screen flex-col md:min-h-0">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-grayscale-4 px-5 py-5 md:px-8">
-        <div className="min-w-0">
-          <p className="font-mono text-xs text-accent-10">ENTITY</p>
-          <h1 className="mt-1 truncate text-2xl font-semibold capitalize tracking-tight">
-            {entity.name}
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => setEditing(null)}>
-            <PlusIcon size={15} />
-            New record
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-grayscale-4 bg-grayscale-2/60 px-5 py-3 md:px-8">
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 border-b px-5 py-3 md:h-16 md:flex-nowrap md:px-6 md:py-0">
+        <h1 className="min-w-0 flex-1 truncate text-base font-medium capitalize tracking-[-0.01em]">
+          {entity.name}
+        </h1>
         {highlightedRecordId ? (
           <>
-            <span className="flex-1 text-sm font-medium text-accent-11">
+            <span className="text-sm text-grayscale-10">
               Viewing linked record
             </span>
-            <ButtonLink
-              href={`/entities/${encodeURIComponent(entity.name)}`}
-              variant="ghost"
-            >
-              Show all
-            </ButtonLink>
+            <ButtonLink href={allHref}>Show all</ButtonLink>
           </>
         ) : (
           <>
-            <Select.Root
-              value={filterField}
-              onValueChange={(value) => {
-                setFilterField(value ?? "");
-                setOffset(0);
-              }}
-            >
-              <Select.Trigger className="min-w-36">
-                <Select.Value placeholder="Filter field" />
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Positioner sideOffset={6}>
-                  <Select.Popup>
-                    {entity.fields
-                      .filter((field) => field.indexed)
-                      .map((field) => (
-                        <Select.Item key={field.name} value={field.name}>
-                          <Select.ItemText>{field.name}</Select.ItemText>
-                        </Select.Item>
-                      ))}
-                  </Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
-            </Select.Root>
-            <div className="relative min-w-48 flex-1 md:max-w-sm">
-              <MagnifyingGlassIcon
-                className="absolute left-2.5 top-2 text-grayscale-9"
-                size={15}
-              />
-              <input
-                aria-label="Filter records"
-                value={filterValue}
-                onChange={(event) => {
-                  setFilterValue(event.target.value);
-                  setOffset(0);
-                }}
-                placeholder="Filter records…"
-                className="h-8 w-full rounded-lg border border-grayscale-5 bg-grayscale-1 pl-8 pr-3 text-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent-8 focus:ring-2 focus:ring-accent-4"
-              />
-            </div>
             {(filterValue || sort) && (
               <Button
-                variant="ghost"
+                variant="quiet"
                 onClick={() => {
                   setFilterValue("");
                   setSort(undefined);
@@ -282,25 +373,63 @@ export function EntityPage({
                 Clear
               </Button>
             )}
+            {filterable.length > 0 && (
+              <div className="flex h-8 items-center rounded-full bg-grayscale-2 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-accent-8 max-md:order-last max-md:w-full">
+                <PikaIcon
+                  icon={SearchIcon}
+                  size={14}
+                  className="ml-3 shrink-0 text-grayscale-9"
+                />
+                <input
+                  aria-label="Filter records"
+                  type={
+                    filterType === "date" || filterType === "number"
+                      ? filterType
+                      : "text"
+                  }
+                  value={filterValue}
+                  onChange={(event) => {
+                    setFilterValue(event.target.value);
+                    setOffset(0);
+                  }}
+                  placeholder="Filter…"
+                  className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-grayscale-9 md:w-36"
+                />
+                <StringSelect
+                  label="Filter by"
+                  value={filterField}
+                  options={filterable.map((field) => field.name)}
+                  onChange={(field) => {
+                    setFilterField(field);
+                    setFilterValue("");
+                    setOffset(0);
+                  }}
+                  className="h-full rounded-full border-transparent bg-transparent pr-3 pl-2 font-mono text-xs text-grayscale-10 hover:border-transparent hover:text-grayscale-12"
+                />
+              </div>
+            )}
           </>
         )}
+        <Button onClick={() => setEditing(null)}>
+          <PikaIcon icon={PlusIcon} size={14} />
+          New record
+        </Button>
       </div>
-      {error && (
-        <p
-          role="alert"
-          className="m-5 rounded-lg border border-red-7 bg-red-3 px-3 py-2 text-sm text-red-10 md:mx-8"
-        >
-          {error}
-        </p>
-      )}
-      <div className="min-w-0 flex-1 overflow-auto">
-        {records.length === 0 ? (
-          <div className="grid h-72 place-items-center p-6 text-center">
-            <div>
-              <div className="mx-auto grid size-10 place-items-center rounded-xl bg-grayscale-3 text-grayscale-9">
-                <NotePencilIcon size={20} />
-              </div>
-              <h2 className="mt-3 text-sm font-semibold">
+      {error && <ErrorNote className="mx-5 mt-5 md:mx-6">{error}</ErrorNote>}
+      <div className="min-h-0 flex-1 overflow-auto">
+        {records.length === 0 && result.isLoading ? (
+          <div className="grid h-72 place-items-center">
+            <Spinner />
+          </div>
+        ) : records.length === 0 ? (
+          <div className="grid min-h-72 place-items-center p-6 text-center md:h-4/5">
+            <div className="flex flex-col items-center">
+              <PikaIcon
+                icon={DatabaseIcon}
+                size={20}
+                className="text-grayscale-9"
+              />
+              <h2 className="mt-3 text-sm font-medium">
                 {highlightedRecordId
                   ? "Linked record not found"
                   : `No ${entity.name} yet`}
@@ -308,22 +437,17 @@ export function EntityPage({
               <p className="mt-1 text-sm text-grayscale-10">
                 {highlightedRecordId
                   ? "It may have been deleted or the relationship may have changed."
-                  : "Create the first record, or adjust the filter."}
+                  : filterValue
+                    ? "Nothing matches the filter."
+                    : "Create the first record here, or ask an agent to."}
               </p>
               {highlightedRecordId ? (
-                <ButtonLink
-                  className="mt-4"
-                  href={`/entities/${encodeURIComponent(entity.name)}`}
-                >
+                <ButtonLink className="mt-4" href={allHref}>
                   Show all
                 </ButtonLink>
               ) : (
-                <Button
-                  className="mt-4"
-                  variant="secondary"
-                  onClick={() => setEditing(null)}
-                >
-                  <PlusIcon size={14} />
+                <Button className="mt-4" onClick={() => setEditing(null)}>
+                  <PikaIcon icon={PlusIcon} size={14} />
                   New record
                 </Button>
               )}
@@ -332,59 +456,38 @@ export function EntityPage({
         ) : (
           <Table.Root>
             <Table.Header>
-              <Table.Row>
-                {visibleFields.map((field) => (
-                  <Table.Head key={field.name}>
-                    <button
-                      type="button"
-                      disabled={!field.indexed}
-                      className="inline-flex items-center gap-1.5 disabled:cursor-default"
-                      onClick={() =>
-                        field.indexed &&
-                        setSort((current) => ({
-                          field: field.name,
-                          direction:
-                            current?.field === field.name &&
-                            current.direction === "asc"
-                              ? "desc"
-                              : "asc",
-                        }))
-                      }
-                    >
-                      {field.name}
-                      {field.indexed && <ArrowsDownUpIcon size={12} />}
-                    </button>
-                  </Table.Head>
-                ))}
+              <tr>
+                <Table.Head className="w-24">id</Table.Head>
+                {content.map(fieldHead)}
                 {relations.map((relation) => (
-                  <Table.Head
-                    key={`${relation.link.name}:${relation.label}`}
-                    className="capitalize"
-                  >
+                  <Table.Head key={`${relation.link.name}:${relation.label}`}>
                     {relation.label}
                   </Table.Head>
                 ))}
-                <Table.Head className="w-20">Actions</Table.Head>
-              </Table.Row>
+                {dates.map(fieldHead)}
+                <Table.Head className="w-20">
+                  <span className="sr-only">Actions</span>
+                </Table.Head>
+              </tr>
             </Table.Header>
             <Table.Body>
               {records.map((record) => (
-                <Table.Row
+                <tr
                   id={recordTarget(record.id)}
                   key={record.id}
                   data-highlighted={
                     record.id === highlightedRecordId ? "true" : undefined
                   }
-                  className="scroll-mt-12 hover:bg-grayscale-2 data-[highlighted=true]:bg-accent-3 data-[highlighted=true]:shadow-[inset_3px_0_0_var(--accent-9)]"
+                  onClick={(event) => clickRow(event, record)}
+                  className="group cursor-pointer scroll-mt-12 transition-colors duration-150 hover:bg-grayscale-2 data-[highlighted=true]:bg-accent-2 data-[highlighted=true]:shadow-[inset_3px_0_0_var(--accent-9)]"
                 >
-                  {visibleFields.map((field) => (
-                    <Table.Cell
-                      key={field.name}
-                      title={displayValue(record[field.name], field)}
-                    >
-                      {displayValue(record[field.name], field)}
-                    </Table.Cell>
-                  ))}
+                  <Table.Cell
+                    title={record.id}
+                    className="font-mono text-[11px] text-grayscale-9"
+                  >
+                    {record.id.slice(0, 8)}
+                  </Table.Cell>
+                  {content.map(fieldCell(record))}
                   {relations.map((relation) => {
                     const targetEntity = schema.entities.find(
                       (item) => item.name === relation.target,
@@ -392,84 +495,87 @@ export function EntityPage({
                     const linkedRecords = relationRecords(
                       record[relation.label],
                     );
-                    const value = displayRelation(
-                      record[relation.label],
-                      targetEntity,
-                    );
                     return (
                       <Table.Cell
                         key={`${relation.link.name}:${relation.label}`}
-                        title={value}
+                        title={displayRelation(
+                          record[relation.label],
+                          targetEntity,
+                        )}
                       >
-                        {linkedRecords.length === 0
-                          ? "—"
-                          : linkedRecords.map((linkedRecord, index) => (
-                              <span key={linkedRecord.id}>
-                                {index > 0 && ", "}
-                                <Link
-                                  to={`/entities/${encodeURIComponent(relation.target)}#${recordTarget(linkedRecord.id)}`}
-                                  className="rounded-sm font-medium text-accent-11 underline decoration-accent-6 underline-offset-2 outline-none hover:text-accent-12 hover:decoration-accent-9 focus-visible:ring-2 focus-visible:ring-accent-8"
-                                >
-                                  {targetEntity
-                                    ? targetLabel(linkedRecord, targetEntity)
-                                    : linkedRecord.id.slice(0, 8)}
-                                </Link>
-                              </span>
+                        {linkedRecords.length === 0 ? (
+                          <span className="text-grayscale-8">—</span>
+                        ) : (
+                          <div className="flex gap-1 overflow-hidden">
+                            {linkedRecords.map((linkedRecord) => (
+                              <Link
+                                key={linkedRecord.id}
+                                to={`/entities/${encodeURIComponent(relation.target)}#${recordTarget(linkedRecord.id)}`}
+                                className="max-w-48 shrink-0 truncate rounded-md bg-grayscale-3 px-1.5 py-px text-xs leading-[18px] text-grayscale-11 outline-none transition-colors duration-150 hover:bg-accent-3 hover:text-accent-11 focus-visible:bg-accent-3 focus-visible:text-accent-11"
+                              >
+                                {targetEntity
+                                  ? targetLabel(linkedRecord, targetEntity)
+                                  : linkedRecord.id.slice(0, 8)}
+                              </Link>
                             ))}
+                          </div>
+                        )}
                       </Table.Cell>
                     );
                   })}
-                  <Table.Cell>
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
+                  {dates.map(fieldCell(record))}
+                  <Table.Cell className="right-0 px-2 group-focus-within:bg-grayscale-2 group-hover:bg-grayscale-2 [@media(hover:hover)]:sticky">
+                    <div className="flex justify-end opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                      <IconButton
                         aria-label={`Edit ${record.id}`}
-                        onClick={() => editRecord(record)}
+                        onClick={() => setEditing(record)}
                       >
-                        <NotePencilIcon size={14} />
-                      </Button>
-                      <Button
-                        variant="ghost"
+                        <PikaIcon icon={PencilEditIcon} size={14} />
+                      </IconButton>
+                      <IconButton
                         aria-label={`Delete ${record.id}`}
+                        className="hover:bg-red-3 hover:text-red-11"
                         onClick={() => setDeleting(record)}
                       >
-                        <TrashIcon size={14} />
-                      </Button>
+                        <PikaIcon icon={DeleteDustbin01Icon} size={14} />
+                      </IconButton>
                     </div>
                   </Table.Cell>
-                </Table.Row>
+                </tr>
               ))}
             </Table.Body>
           </Table.Root>
         )}
       </div>
-      <div className="flex items-center justify-between border-t border-grayscale-4 px-5 py-3 text-xs text-grayscale-9 md:px-8">
-        <span>
-          {highlightedRecordId
-            ? "Linked record"
-            : `${offset + 1}–${offset + records.length}`}
-        </span>
-        {!highlightedRecordId && (
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              disabled={offset === 0}
-              aria-label="Previous page"
-              onClick={() => setOffset(Math.max(0, offset - pageSize))}
-            >
-              <ArrowLeftIcon size={15} />
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={records.length < pageSize}
-              aria-label="Next page"
-              onClick={() => setOffset(offset + pageSize)}
-            >
-              <ArrowRightIcon size={15} />
-            </Button>
-          </div>
-        )}
-      </div>
+      {!highlightedRecordId && (records.length > 0 || offset > 0) && (
+        <div className="flex h-11 shrink-0 items-center justify-between border-t px-5 font-mono text-[11px] text-grayscale-9 md:px-6">
+          <span>
+            {paged
+              ? records.length > 0
+                ? `${offset + 1}–${offset + records.length}`
+                : "No more records"
+              : `${records.length} ${records.length === 1 ? "record" : "records"}`}
+          </span>
+          {paged && (
+            <div className="flex gap-0.5">
+              <IconButton
+                disabled={offset === 0}
+                aria-label="Previous page"
+                onClick={() => setOffset(Math.max(0, offset - pageSize))}
+              >
+                <PikaIcon icon={ArrowLeftIcon} size={14} />
+              </IconButton>
+              <IconButton
+                disabled={records.length < pageSize}
+                aria-label="Next page"
+                onClick={() => setOffset(offset + pageSize)}
+              >
+                <PikaIcon icon={ArrowRightIcon} size={14} />
+              </IconButton>
+            </div>
+          )}
+        </div>
+      )}
       {editing !== undefined && (
         <RecordDialog
           open
@@ -497,14 +603,14 @@ export function EntityPage({
                 from History for 30 days.
               </AlertDialog.Description>
             </div>
-            <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">
-              <AlertDialog.Close render={<Button variant="secondary" />}>
+            <AlertDialog.Actions>
+              <AlertDialog.Close render={<Button variant="quiet" />}>
                 Cancel
               </AlertDialog.Close>
               <Button variant="danger" onClick={remove}>
                 Delete record
               </Button>
-            </div>
+            </AlertDialog.Actions>
           </AlertDialog.Popup>
         </AlertDialog.Portal>
       </AlertDialog.Root>
@@ -512,18 +618,17 @@ export function EntityPage({
         <div
           key={deleted.at}
           role="status"
-          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-grayscale-11 bg-grayscale-12 py-2 pl-4 pr-2 text-sm text-grayscale-1 shadow-xl animate-[toast-in_180ms_ease-out] motion-reduce:animate-none"
+          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-grayscale-4 bg-white py-1.5 pl-4 pr-1.5 text-sm shadow-lg animate-[toast-in_180ms_ease-out] motion-reduce:animate-none"
         >
           <span>Record deleted</span>
-          <button
-            type="button"
+          <Button
+            className="h-7 px-3"
             onClick={undoDelete}
             disabled={restoring}
-            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 font-medium text-accent-7 outline-none transition-colors duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent-8 disabled:opacity-60"
           >
-            <ArrowCounterClockwiseIcon size={14} weight="bold" />
+            <ArrowCounterClockwiseIcon size={13} />
             {restoring ? "Restoring…" : "Undo"}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -566,10 +671,9 @@ function dateInput(value: unknown): string {
 }
 
 function targetLabel(record: RecordValue, entity: EntitySpec): string {
-  const stringField = entity.fields.find(
-    (field) => field.type === "string" && record[field.name],
-  );
-  return stringField ? String(record[stringField.name]) : record.id.slice(0, 8);
+  const field = titleField(entity);
+  const label = field && record[field.name];
+  return label ? String(label) : record.id.slice(0, 8);
 }
 
 function relationRecords(value: unknown): RecordValue[] {
@@ -728,19 +832,19 @@ function RecordDialog({
         <Dialog.Backdrop />
         <Dialog.Popup>
           <form onSubmit={save} className="flex min-h-0 flex-col">
-            <div className="border-b border-grayscale-4 p-5">
+            <div className="border-b px-5 py-4">
               <Dialog.Title>
                 {record ? "Edit" : "New"}{" "}
                 <span className="capitalize">
                   {entity.name.replace(/s$/, "")}
                 </span>
               </Dialog.Title>
-              <Dialog.Description className="mt-1">
+              <Dialog.Description className="sr-only">
                 Fields and relationships come from the live schema.
               </Dialog.Description>
             </div>
-            <div className="space-y-4 overflow-y-auto p-5">
-              {entity.fields.map((field) => (
+            <div className="space-y-5 overflow-y-auto p-5">
+              {orderFields(entity).map((field) => (
                 <RecordField
                   key={field.name}
                   field={field}
@@ -757,68 +861,144 @@ function RecordDialog({
                 const targetEntity = schema.entities.find(
                   (item) => item.name === relation.target,
                 );
-                const selected = selections[relation.label] ?? [];
                 return (
-                  <Field.Root key={relation.link.name}>
-                    <Field.Label className="capitalize">
-                      {relation.label}
-                    </Field.Label>
-                    <select
-                      multiple={relation.has === "many"}
-                      value={
-                        relation.has === "many" ? selected : (selected[0] ?? "")
-                      }
-                      onChange={(event) => {
-                        // Read the options now: React clears currentTarget
-                        // before a state updater runs.
-                        const chosen = [
-                          ...event.currentTarget.selectedOptions,
-                        ].map((option) => option.value);
-                        setSelections((current) => ({
-                          ...current,
-                          [relation.label]: chosen,
-                        }));
-                      }}
-                      className="min-h-24 rounded-lg border border-grayscale-5 bg-grayscale-1 p-2 text-sm outline-none focus:border-accent-8 focus:ring-2 focus:ring-accent-4"
-                    >
-                      <option value="">No relation</option>
-                      {(targets[relation.target] ?? []).map((target) => (
-                        <option key={target.id} value={target.id}>
-                          {targetEntity
-                            ? targetLabel(target, targetEntity)
-                            : target.id.slice(0, 8)}
-                        </option>
-                      ))}
-                    </select>
-                    <Field.Description>
-                      {relation.has === "many"
-                        ? "Use Command/Ctrl to select more than one."
-                        : `Choose one ${relation.target.replace(/s$/, "")}.`}
-                    </Field.Description>
-                  </Field.Root>
+                  <RelationField
+                    key={`${relation.link.name}:${relation.label}`}
+                    label={relation.label}
+                    target={relation.target}
+                    many={relation.has === "many"}
+                    options={(targets[relation.target] ?? []).map((target) => ({
+                      id: target.id,
+                      label: targetEntity
+                        ? targetLabel(target, targetEntity)
+                        : target.id.slice(0, 8),
+                    }))}
+                    selected={selections[relation.label] ?? []}
+                    onChange={(selected) =>
+                      setSelections((current) => ({
+                        ...current,
+                        [relation.label]: selected,
+                      }))
+                    }
+                  />
                 );
               })}
-              {error && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-10"
-                >
-                  {error}
-                </p>
-              )}
+              {error && <ErrorNote>{error}</ErrorNote>}
             </div>
-            <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">
-              <Dialog.Close render={<Button variant="secondary" />}>
+            <Dialog.Actions>
+              <Dialog.Close render={<Button variant="quiet" />}>
                 Cancel
               </Dialog.Close>
               <Button type="submit" disabled={busy}>
                 {busy ? "Saving…" : "Save record"}
               </Button>
-            </div>
+            </Dialog.Actions>
           </form>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** Picks the records a relation links to: one from a menu, or many from a list. */
+function RelationField({
+  label,
+  target,
+  many,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string;
+  target: string;
+  many: boolean;
+  options: { id: string; label: string }[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+}) {
+  const labelId = useId();
+  const name = (value: string) =>
+    options.find((option) => option.id === value)?.label ?? value.slice(0, 8);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span id={labelId} className="text-sm font-medium">
+          {label}
+        </span>
+        <FieldNote>{many ? `many ${target}` : `one of ${target}`}</FieldNote>
+      </div>
+      {many ? (
+        <fieldset
+          aria-labelledby={labelId}
+          className="max-h-40 overflow-y-auto rounded-lg border border-grayscale-5 p-1"
+        >
+          {options.length === 0 && (
+            <p className="px-2 py-1.5 text-sm text-grayscale-9">
+              No {target} yet
+            </p>
+          )}
+          {options.map((option) => (
+            // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the control
+            <label
+              key={option.id}
+              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-grayscale-2"
+            >
+              <Checkbox
+                checked={selected.includes(option.id)}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    checked
+                      ? [...selected, option.id]
+                      : selected.filter((item) => item !== option.id),
+                  )
+                }
+              />
+              <span className="min-w-0 truncate">{option.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <Select.Root
+          value={selected[0] ?? null}
+          onValueChange={(value) => onChange(value ? [value] : [])}
+        >
+          <Select.Trigger aria-labelledby={labelId}>
+            <Select.Value>
+              {(value: string | null) =>
+                value ? (
+                  name(value)
+                ) : (
+                  <span className="text-grayscale-9">None</span>
+                )
+              }
+            </Select.Value>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner sideOffset={6} className="z-50">
+              <Select.Popup>
+                <Select.Item value={null}>
+                  <Select.ItemText>None</Select.ItemText>
+                </Select.Item>
+                {options.map((option) => (
+                  <Select.Item key={option.id} value={option.id}>
+                    <Select.ItemText>{option.label}</Select.ItemText>
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      )}
+    </div>
+  );
+}
+
+/** A field's type, beside its label. */
+function FieldNote({ children }: { children: ReactNode }) {
+  return (
+    <span className="shrink-0 font-mono text-[11px] text-grayscale-9">
+      {children}
+    </span>
   );
 }
 
@@ -831,25 +1011,38 @@ function RecordField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const note = [
+    field.type,
+    field.indexed && "indexed",
+    field.unique && "unique",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   if (field.type === "boolean")
     return (
-      <label className="flex items-center gap-2 text-sm font-medium text-grayscale-11">
-        <input
-          type="checkbox"
-          checked={Boolean(value)}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        {field.name}
-      </label>
+      <div className="flex items-center justify-between gap-3">
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the control */}
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+          <Checkbox
+            checked={Boolean(value)}
+            onCheckedChange={(checked) => onChange(checked)}
+          />
+          {field.name}
+        </label>
+        <FieldNote>{note}</FieldNote>
+      </div>
     );
   const multiline =
     field.type === "json" || field.name === "body" || field.name === "details";
   return (
     <Field.Root>
-      <Field.Label className="capitalize">
-        {field.name}
-        {!field.optional && <span className="ml-1 text-red-10">*</span>}
-      </Field.Label>
+      <div className="flex items-baseline justify-between gap-3">
+        <Field.Label>
+          {field.name}
+          {!field.optional && <span className="ml-0.5 text-red-11">*</span>}
+        </Field.Label>
+        <FieldNote>{note}</FieldNote>
+      </div>
       <Field.Control
         render={
           multiline ? (
@@ -863,16 +1056,15 @@ function RecordField({
               ? "datetime-local"
               : "text"
         }
-        className={multiline ? "h-auto resize-y py-2 font-mono" : undefined}
+        className={
+          multiline
+            ? `resize-y py-2 leading-6 ${field.type === "json" ? "font-mono text-xs" : ""}`
+            : undefined
+        }
         value={String(value ?? "")}
         onChange={(event) => onChange(event.target.value)}
         required={!field.optional}
       />
-      <Field.Description>
-        {field.type}
-        {field.indexed ? " · indexed" : ""}
-        {field.unique ? " · unique" : ""}
-      </Field.Description>
     </Field.Root>
   );
 }

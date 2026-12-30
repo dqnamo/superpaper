@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { Logo } from "./logo";
+import { navItem } from "./ui/nav-item";
 import { pill } from "./ui/pill";
 
 /** The homepage sections in the sidebar, in order. Each `id` is an element's. */
@@ -55,11 +56,6 @@ function useCurrentSection() {
   return current;
 }
 
-const navItem =
-  "flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm outline-none transition-colors duration-150 ease-[ease] focus-visible:ring-2 focus-visible:ring-accent-8";
-const navIdle =
-  "text-grayscale-10 hover:bg-grayscale-2 hover:text-grayscale-12";
-
 /**
  * The homepage's chrome: a sidebar that jumps between its sections, and a
  * sign-in button. On a phone it is a top bar, with the sections in a second row.
@@ -68,7 +64,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
   const current = useCurrentSection();
   return (
     <div className="min-h-dvh bg-white md:flex">
-      <aside className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-y-3 border-b border-grayscale-3! bg-white px-6 py-4 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-y-6 md:border-r md:border-b-0 md:p-5">
+      <aside className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-y-3 border-b bg-white px-6 py-4 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-y-6 md:border-r md:border-b-0 md:p-5">
         <Logo className="text-base" markClassName="h-6" />
         <nav
           aria-label="Main"
@@ -80,10 +76,8 @@ export function LandingShell({ children }: { children: ReactNode }) {
               href={`#${id}`}
               aria-current={current === id ? "location" : undefined}
               className={cn(
-                navItem,
-                current === id
-                  ? "bg-grayscale-2 font-medium text-grayscale-12"
-                  : navIdle,
+                navItem.base,
+                current === id ? navItem.active : navItem.idle,
               )}
             >
               <PikaIcon icon={icon} size={16} className="max-md:hidden" />
@@ -94,7 +88,7 @@ export function LandingShell({ children }: { children: ReactNode }) {
         <Link
           to="/sign-in"
           className={cn(
-            pill.blue,
+            pill.light,
             "h-8 px-3.5 md:-mx-2.5 md:h-9 md:justify-between md:px-4",
           )}
         >

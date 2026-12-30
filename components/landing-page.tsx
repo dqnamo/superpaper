@@ -150,9 +150,9 @@ function Pricing() {
     <section
       id="pricing"
       aria-labelledby="pricing-title"
-      className="scroll-mt-28 border-y border-grayscale-3! px-3 md:scroll-mt-0 md:px-6 lg:px-16"
+      className="scroll-mt-28 border-y px-3 md:scroll-mt-0 md:px-6 lg:px-16"
     >
-      <div className="max-w-272 border-x border-grayscale-3!">
+      <div className="max-w-272 border-x">
         <div className="px-3 py-10 md:px-6 lg:px-8">
           <h2
             id="pricing-title"
@@ -165,7 +165,7 @@ function Pricing() {
             can run your own copy.
           </p>
         </div>
-        <div className="grid divide-y divide-grayscale-3! border-t border-grayscale-3! sm:grid-cols-2 sm:divide-x sm:divide-y-0 md:grid-cols-1 md:divide-x-0 md:divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        <div className="grid divide-y border-t sm:grid-cols-2 sm:divide-x sm:divide-y-0 md:grid-cols-1 md:divide-x-0 md:divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
           <Plan
             name="Hosted"
             note="during the beta"

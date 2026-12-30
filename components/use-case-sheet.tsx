@@ -2,19 +2,8 @@ import { Tabs } from "@base-ui/react/tabs";
 import { PikaIcon } from "@pikaicons/react";
 import { useState } from "react";
 import { cn } from "@/helpers/classname-helper";
-import {
-  type ColumnKind,
-  type SampleTable,
-  STATUS_TONES,
-  type UseCase,
-} from "./landing-samples";
-
-const TONES = {
-  blue: "bg-accent-3 text-accent-11",
-  green: "bg-green-3 text-green-11",
-  red: "bg-red-3 text-red-11",
-  gray: "bg-grayscale-3 text-grayscale-11",
-} as const;
+import type { ColumnKind, SampleTable, UseCase } from "./landing-samples";
+import { StatusBadge } from "./ui/status";
 
 function CellContent({ value, kind }: { value: string; kind: ColumnKind }) {
   switch (kind) {
@@ -30,16 +19,7 @@ function CellContent({ value, kind }: { value: string; kind: ColumnKind }) {
         </span>
       ));
     case "status":
-      return (
-        <span
-          className={cn(
-            "truncate rounded-full px-2 py-px text-xs font-medium",
-            TONES[STATUS_TONES[value] ?? "gray"],
-          )}
-        >
-          {value}
-        </span>
-      );
+      return <StatusBadge value={value} />;
     default:
       return <span className="truncate text-grayscale-10">{value}</span>;
   }
@@ -165,7 +145,7 @@ function SheetTabs({
           >
             <span
               className={cn(
-                "flex h-9 items-center gap-2 rounded-tl-lg border-t border-l pr-0.5 pl-3.5 text-sm transition-colors duration-150 ease-[ease] group-focus-visible/tab:underline",
+                "flex h-9 items-center gap-2 rounded-tl-lg border-t border-l border-grayscale-4 pr-0.5 pl-3.5 text-sm transition-colors duration-150 ease-[ease] group-focus-visible/tab:underline",
                 isActive
                   ? "bg-white font-medium text-grayscale-12"
                   : "border-b bg-grayscale-1 text-grayscale-10 group-hover/tab:text-grayscale-12",

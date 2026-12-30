@@ -1,13 +1,14 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
-  ArrowCounterClockwiseIcon,
-  BracketsCurlyIcon,
-  KeyIcon,
-  PencilSimpleIcon,
+  BotIcon,
+  CodeIcon,
+  DeleteDustbin01Icon,
+  KeyLeftIcon,
+  PencilEditIcon,
   PlusIcon,
-  RobotIcon,
-  TrashIcon,
   UserIcon,
-} from "@phosphor-icons/react";
+} from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
 import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import {
@@ -24,22 +25,24 @@ import {
 } from "@/lib/history/spec";
 import { Button } from "./ui/button";
 import { AlertDialog } from "./ui/dialog";
+import { ErrorNote, Page } from "./ui/page";
+import { pill } from "./ui/pill";
 import { Badge, Spinner } from "./ui/status";
 
 type Filter = "all" | "deleted";
 
 function ChangeIcon({ change }: { change: ChangeSummary }) {
   const { counts } = change;
-  const [Icon, tone] =
+  const [icon, tone] =
     change.kind === "undo"
-      ? [ArrowCounterClockwiseIcon, "bg-accent-3 text-accent-11"]
+      ? [undefined, "bg-accent-3 text-accent-11"]
       : change.kind === "schema"
-        ? [BracketsCurlyIcon, "bg-grayscale-3 text-grayscale-11"]
+        ? [CodeIcon, "bg-grayscale-2 text-grayscale-11"]
         : counts.deleted
-          ? [TrashIcon, "bg-red-3 text-red-11"]
+          ? [DeleteDustbin01Icon, "bg-red-3 text-red-11"]
           : counts.created
             ? [PlusIcon, "bg-green-3 text-green-11"]
-            : [PencilSimpleIcon, "bg-grayscale-3 text-grayscale-11"];
+            : [PencilEditIcon, "bg-grayscale-2 text-grayscale-11"];
   return (
     <div
       className={cn(
@@ -47,19 +50,23 @@ function ChangeIcon({ change }: { change: ChangeSummary }) {
         tone,
       )}
     >
-      <Icon size={15} weight="bold" />
+      {icon ? (
+        <PikaIcon icon={icon} size={15} />
+      ) : (
+        <ArrowCounterClockwiseIcon size={15} />
+      )}
     </div>
   );
 }
 
 function ActorIcon({ change }: { change: ChangeSummary }) {
-  const Icon =
+  const icon =
     change.by.type === "user"
       ? UserIcon
       : change.by.type === "api_key"
-        ? KeyIcon
-        : RobotIcon;
-  return <Icon size={12} className="shrink-0" />;
+        ? KeyLeftIcon
+        : BotIcon;
+  return <PikaIcon icon={icon} size={12} className="shrink-0" />;
 }
 
 function dayLabel(iso: string) {
@@ -107,33 +114,28 @@ function ChangeItem({
   const undone = change.undoneBy !== null;
   const names = recordNames(change);
   return (
-    <li className="flex items-start gap-3 px-4 py-3.5">
+    <li className="flex items-start gap-3 py-3.5">
       <ChangeIcon change={change} />
       <div className={cn("min-w-0 flex-1", undone && "opacity-55")}>
         <p className="text-sm font-medium text-grayscale-12">
           {describeChange(change)}
         </p>
         {names && (
-          <p className="mt-0.5 truncate text-sm text-grayscale-10">{names}</p>
+          <p className="mt-0.5 truncate text-sm text-grayscale-11">{names}</p>
         )}
         <p className="mt-1 flex items-center gap-1.5 text-xs text-grayscale-9">
           <ActorIcon change={change} />
           <span className="truncate">{actorLabel(change.by)}</span>
           {change.via === "mcp" && <span>· via MCP</span>}
           <span>· {timeLabel(change.at)}</span>
-          <span className="font-mono">· #{change.change}</span>
+          <span>· #{change.change}</span>
         </p>
       </div>
       <div className="shrink-0 self-center">
         {undone ? (
           <Badge>Undone</Badge>
         ) : change.kind === "schema" ? null : (
-          <Button
-            variant="secondary"
-            className="h-7 px-2.5 text-xs"
-            disabled={busy}
-            onClick={onUndo}
-          >
+          <Button className="h-7 px-3 text-xs" disabled={busy} onClick={onUndo}>
             {busy ? (
               <Spinner className="size-3.5" />
             ) : (
@@ -219,19 +221,11 @@ export function HistoryPage({ token }: { token: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-5 md:p-8">
-      <p className="font-mono text-xs text-accent-10">ACTIVITY</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">History</h1>
-      <p className="mt-1 text-sm text-grayscale-10">
-        Every change from the last {HISTORY_RETENTION_DAYS} days, by you, your
-        agents and apps. Undo any of them.
-      </p>
-
-      <div
-        role="tablist"
-        aria-label="Show"
-        className="mt-6 inline-flex rounded-lg border border-grayscale-4 bg-grayscale-2 p-0.5"
-      >
+    <Page
+      title="History"
+      intro={`Every change from the last ${HISTORY_RETENTION_DAYS} days, by you, your agents and apps. Undo any of them.`}
+    >
+      <div role="tablist" aria-label="Show" className="mt-6 -ml-3 flex gap-0.5">
         {(
           [
             ["all", "All changes"],
@@ -245,10 +239,8 @@ export function HistoryPage({ token }: { token: string }) {
             aria-selected={filter === value}
             onClick={() => setFilter(value)}
             className={cn(
-              "h-7 rounded-md px-3 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-8",
-              filter === value
-                ? "bg-grayscale-1 font-medium text-grayscale-12 shadow-sm"
-                : "text-grayscale-10 hover:text-grayscale-12",
+              filter === value ? pill.light : pill.quiet,
+              "h-8 px-3",
             )}
           >
             {label}
@@ -256,21 +248,14 @@ export function HistoryPage({ token }: { token: string }) {
         ))}
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-lg border border-red-6 bg-red-2 px-3 py-2 text-sm text-red-11"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
 
       {loading && changes.length === 0 ? (
         <div className="grid min-h-48 place-items-center">
           <Spinner className="size-5" />
         </div>
       ) : changes.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-dashed border-grayscale-5 p-10 text-center">
+        <div className="mt-6 border-t py-16 text-center">
           <p className="text-sm font-medium">
             {filter === "deleted" ? "Nothing deleted" : "No changes yet"}
           </p>
@@ -282,11 +267,11 @@ export function HistoryPage({ token }: { token: string }) {
         </div>
       ) : (
         groups.map((group) => (
-          <section key={group.day} className="mt-6">
-            <h2 className="mb-2 pl-1 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">
+          <section key={group.day} className="mt-8">
+            <h2 className="border-b pb-2 font-mono text-[11px] text-grayscale-9">
               {group.day}
             </h2>
-            <ul className="divide-y divide-grayscale-4 overflow-hidden rounded-xl border border-grayscale-4 bg-grayscale-2">
+            <ul className="divide-y">
               {group.changes.map((change) => (
                 <ChangeItem
                   key={change.change}
@@ -302,11 +287,7 @@ export function HistoryPage({ token }: { token: string }) {
 
       {next && (
         <div className="mt-4 flex justify-center">
-          <Button
-            variant="secondary"
-            disabled={loading}
-            onClick={() => load(next)}
-          >
+          <Button disabled={loading} onClick={() => load(next)}>
             {loading ? <Spinner className="size-4" /> : null}
             Show older
           </Button>
@@ -330,8 +311,8 @@ export function HistoryPage({ token }: { token: string }) {
                 edits are lost. You can undo that too.
               </AlertDialog.Description>
             </div>
-            <div className="flex justify-end gap-2 border-t border-grayscale-4 p-4">
-              <AlertDialog.Close render={<Button variant="secondary" />}>
+            <AlertDialog.Actions>
+              <AlertDialog.Close render={<Button variant="quiet" />}>
                 Cancel
               </AlertDialog.Close>
               <Button
@@ -341,10 +322,10 @@ export function HistoryPage({ token }: { token: string }) {
               >
                 Undo anyway
               </Button>
-            </div>
+            </AlertDialog.Actions>
           </AlertDialog.Popup>
         </AlertDialog.Portal>
       </AlertDialog.Root>
-    </div>
+    </Page>
   );
 }

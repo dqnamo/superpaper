@@ -1,9 +1,12 @@
+import { ArrowRightIcon } from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { auth as defaultAuth } from "@/lib/auth/client";
 import { Logo } from "./logo";
 import { Field } from "./ui/field";
+import { ErrorNote } from "./ui/page";
 import { pill } from "./ui/pill";
 
 export type AuthActions = {
@@ -42,9 +45,9 @@ function EmailSetupNotice() {
   return (
     <div
       role="note"
-      className="mb-8 rounded-xl border border-accent-6 bg-accent-2 p-4 text-sm leading-6 text-grayscale-11"
+      className="mb-8 rounded-2xl bg-grayscale-2 p-5 text-sm leading-6 text-grayscale-11"
     >
-      <p className="font-semibold text-grayscale-12">
+      <p className="font-medium text-grayscale-12">
         One step left: email for sign-in codes
       </p>
       <ol className="mt-2 list-decimal space-y-1 pl-5">
@@ -105,7 +108,7 @@ export function AuthScreen({
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-grayscale-1 p-6">
+    <main className="grid min-h-dvh place-items-center p-6">
       <form onSubmit={submit} className="w-full max-w-sm">
         {!emailReady && <EmailSetupNotice />}
         <Link
@@ -151,25 +154,19 @@ export function AuthScreen({
               />
             </Field.Root>
           )}
-          {error && (
-            <p
-              role="alert"
-              className="rounded-2xl bg-red-3 px-4 py-2.5 text-sm text-red-11"
-            >
-              {error}
-            </p>
-          )}
+          {error && <ErrorNote>{error}</ErrorNote>}
           <button
             type="submit"
             disabled={busy || !email || (sent && !code)}
-            className={cn(pill.dark, "mt-1 h-10 w-full cursor-pointer")}
+            className={cn(pill.light, "mt-1 h-10 w-full justify-between px-4")}
           >
             {busy ? "Working…" : sent ? "Sign in" : "Send magic code"}
+            <PikaIcon icon={ArrowRightIcon} size={16} />
           </button>
           {sent && (
             <button
               type="button"
-              className="text-sm text-grayscale-10 hover:text-grayscale-12"
+              className={cn(pill.quiet, "h-10 w-full")}
               onClick={() => {
                 setSent(false);
                 setCode("");

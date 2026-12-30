@@ -147,6 +147,32 @@ test("creates, updates, filters, and deletes a schema-derived record", async ({
   await expect(page.getByText("No tasks yet")).toBeVisible();
 });
 
+test("keeps typing in a schema name field", async ({ page }) => {
+  await page.goto("/e2e-test?view=schema");
+  const field = page.getByLabel("Field name").first();
+  await field.click();
+  await field.press("End");
+  await page.keyboard.type("Text");
+  await expect(field).toHaveValue("titleText");
+  await expect(field).toBeFocused();
+});
+
+test("edits a record and its relations from its row", async ({ page }) => {
+  await page.goto("/e2e-test?view=entity&entity=tasks&relations=1");
+  await page.getByRole("cell", { name: "Linked task" }).click();
+  await expect(page.getByRole("heading", { name: "Edit Task" })).toBeVisible();
+  const note = page.getByRole("combobox", { name: "note" });
+  await expect(note).toHaveText("Linked note");
+  await note.click();
+  await page.getByRole("option", { name: "None" }).click();
+  await expect(note).toHaveText("None");
+  // The fixture leaves these out, but the schema requires them.
+  for (const field of ["createdAt", "updatedAt"])
+    await page.getByLabel(field).fill("2026-01-02T09:00");
+  await page.getByRole("button", { name: "Save record" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("deep-links relationships and highlights the target row", async ({
   page,
 }) => {

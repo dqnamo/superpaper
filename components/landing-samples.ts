@@ -64,39 +64,6 @@ export type UseCase = {
   tables: SampleTable[];
 };
 
-/** Status badge colours, by status. Anything not listed is grey. */
-export const STATUS_TONES: Record<string, "blue" | "green" | "red"> = {
-  "In progress": "blue",
-  Drafting: "blue",
-  Editing: "blue",
-  Reading: "blue",
-  Running: "blue",
-  Interviewing: "blue",
-  Screening: "blue",
-  "In review": "blue",
-  Negotiating: "blue",
-  Proposal: "blue",
-  Contacted: "blue",
-  "Follow up": "blue",
-  Done: "green",
-  Published: "green",
-  Read: "green",
-  Replicated: "green",
-  Offer: "green",
-  Hired: "green",
-  Fixed: "green",
-  Shipped: "green",
-  Won: "green",
-  Committed: "green",
-  Confirmed: "green",
-  Blocked: "red",
-  Rejected: "red",
-  Lost: "red",
-  Critical: "red",
-  Passed: "red",
-  Failed: "red",
-};
-
 export const USE_CASES: UseCase[] = [
   {
     label: "For you",

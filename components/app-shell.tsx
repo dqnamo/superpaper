@@ -1,18 +1,28 @@
 import {
-  BracketsCurlyIcon,
-  ClockCounterClockwiseIcon,
+  BurgerMenuThreeIcon,
+  ClockIcon,
+  CodeIcon,
   DatabaseIcon,
-  ListIcon,
-  PlugsConnectedIcon,
-  SignOutIcon,
-  XIcon,
-} from "@phosphor-icons/react";
-import { type ReactNode, useState } from "react";
+  LinkChainHorizontalIcon,
+  LogOutRightIcon,
+  MultipleCrossCancelIcon,
+} from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { auth } from "@/lib/auth/client";
 import { Logo } from "./logo";
+import { IconButton } from "./ui/button";
+import { navItem } from "./ui/nav-item";
 import { useWorkspace } from "./workspace-provider";
+
+/** The pages that aren't an entity, under the entities in the sidebar. */
+const PAGES = [
+  { href: "/schema", label: "Schema", icon: CodeIcon },
+  { href: "/history", label: "History", icon: ClockIcon },
+  { href: "/settings", label: "MCP & account", icon: LinkChainHorizontalIcon },
+];
 
 function NavLink({
   href,
@@ -23,48 +33,26 @@ function NavLink({
 }: {
   href: string;
   active: boolean;
-  icon: React.ReactNode;
-  onNavigate?: () => void;
-  children: React.ReactNode;
+  icon: ComponentProps<typeof PikaIcon>["icon"];
+  onNavigate: () => void;
+  children: ReactNode;
 }) {
   return (
     <Link
       to={href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm text-grayscale-10 outline-none focus-visible:ring-2 focus-visible:ring-accent-8",
-        active && "bg-grayscale-3 font-medium text-grayscale-12",
-        !active && "hover:bg-grayscale-3 hover:text-grayscale-12",
-      )}
+      className={cn(navItem.base, active ? navItem.active : navItem.idle)}
     >
-      {icon}
+      <PikaIcon icon={icon} size={16} className="shrink-0" />
       <span className="min-w-0 truncate">{children}</span>
     </Link>
   );
 }
 
-function SectionLabel({
-  children,
-  action,
-  className,
-}: {
-  children: ReactNode;
-  action?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("mb-1 flex items-center gap-1 pl-2.5 pr-1", className)}>
-      <p className="flex-1 text-[11px] font-medium uppercase tracking-wider text-grayscale-9">
-        {children}
-      </p>
-      {action}
-    </div>
-  );
-}
-
 /**
- * Persistent workspace chrome.
+ * Persistent workspace chrome: the homepage's sidebar, with the workspace's
+ * entities and pages. On a phone it is a drawer under a top bar.
  *
  * Rendered by the workspace layout, so it stays mounted across navigation and
  * pages render into `children`. Routing lives in the App Router; this only
@@ -75,101 +63,80 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const entityHref = (name: string) => `/entities/${encodeURIComponent(name)}`;
   const activeEntity = pathname.startsWith("/entities/")
     ? decodeURIComponent(pathname.slice("/entities/".length))
     : undefined;
-  const mobileTitle =
-    activeEntity ??
-    (pathname === "/schema"
-      ? "schema"
-      : pathname === "/settings"
-        ? "settings"
-        : pathname === "/history"
-          ? "history"
-          : "Superpaper");
 
   const closeDrawer = () => setDrawerOpen(false);
 
   const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2.5 px-4">
-        <Logo className="text-sm" markClassName="h-6" />
-        <button
-          type="button"
-          className="ml-auto rounded-md p-1 text-grayscale-9 hover:bg-grayscale-3 md:hidden"
+    <div className="flex h-full flex-col gap-6 p-5">
+      <div className="flex items-center justify-between">
+        <Link
+          to="/"
+          onClick={closeDrawer}
+          className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2"
+        >
+          <Logo className="text-base" markClassName="h-6" />
+        </Link>
+        <IconButton
+          className="-mr-1.5 md:hidden"
           aria-label="Close navigation"
           onClick={closeDrawer}
         >
-          <XIcon size={18} />
-        </button>
+          <PikaIcon icon={MultipleCrossCancelIcon} size={16} />
+        </IconButton>
       </div>
-      <nav className="flex-1 overflow-y-auto px-2 py-3">
-        <SectionLabel>Build</SectionLabel>
-        <NavLink
-          href="/schema"
-          active={pathname === "/schema"}
-          icon={<BracketsCurlyIcon size={16} />}
-          onNavigate={closeDrawer}
-        >
-          Schema
-        </NavLink>
-        <SectionLabel className="mt-6">Entities</SectionLabel>
+      <nav
+        aria-label="Entities"
+        className="-mx-2.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
+      >
         {schema.entities.map((item) => (
           <NavLink
             key={item.name}
-            href={entityHref(item.name)}
+            href={`/entities/${encodeURIComponent(item.name)}`}
             active={activeEntity === item.name}
-            icon={<DatabaseIcon size={16} />}
+            icon={DatabaseIcon}
             onNavigate={closeDrawer}
           >
             <span className="capitalize">{item.name}</span>
           </NavLink>
         ))}
       </nav>
-      <div className="border-t border-grayscale-4 p-2">
-        <NavLink
-          href="/history"
-          active={pathname === "/history"}
-          icon={<ClockCounterClockwiseIcon size={16} />}
-          onNavigate={closeDrawer}
-        >
-          History
-        </NavLink>
-        <NavLink
-          href="/settings"
-          active={pathname === "/settings"}
-          icon={<PlugsConnectedIcon size={16} />}
-          onNavigate={closeDrawer}
-        >
-          MCP & account
-        </NavLink>
-        <div className="mt-2 flex items-center gap-2 px-2.5 py-2">
-          <div className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-3 text-xs font-semibold text-accent-11">
-            {user.email?.slice(0, 1).toUpperCase() ?? "U"}
-          </div>
-          <span className="min-w-0 flex-1 truncate text-xs text-grayscale-10">
-            {user.email}
-          </span>
-          <button
-            type="button"
-            title="Sign out"
-            aria-label="Sign out"
-            className="rounded-md p-1.5 text-grayscale-9 hover:bg-grayscale-3 hover:text-grayscale-12"
-            onClick={async () => {
-              await auth.signOut();
-            }}
+      <nav aria-label="Workspace" className="-mx-2.5 flex flex-col gap-0.5">
+        {PAGES.map((page) => (
+          <NavLink
+            key={page.href}
+            href={page.href}
+            active={pathname === page.href}
+            icon={page.icon}
+            onNavigate={closeDrawer}
           >
-            <SignOutIcon size={15} />
-          </button>
-        </div>
+            {page.label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="-mx-5 -mb-5 flex items-center gap-2 border-t py-3 pr-3.5 pl-5">
+        <span
+          title={user.email ?? undefined}
+          className="min-w-0 flex-1 truncate text-sm text-grayscale-10"
+        >
+          {user.email}
+        </span>
+        <IconButton
+          title="Sign out"
+          aria-label="Sign out"
+          onClick={() => auth.signOut()}
+        >
+          <PikaIcon icon={LogOutRightIcon} size={16} />
+        </IconButton>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-grayscale-1 md:grid md:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="hidden border-r border-grayscale-4 bg-grayscale-2 md:block">
+    <div className="flex h-dvh flex-col bg-white md:flex-row">
+      <aside className="hidden w-64 shrink-0 border-r md:block">
         {sidebar}
       </aside>
       {drawerOpen && (
@@ -177,30 +144,26 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             aria-label="Close navigation"
-            className="absolute inset-0 bg-black/30"
+            className="absolute inset-0 bg-grayscale-12/20"
             onClick={closeDrawer}
           />
-          <aside className="relative h-full w-[min(82vw,280px)] border-r border-grayscale-4 bg-grayscale-2">
+          <aside className="relative h-full w-[min(82vw,280px)] border-r bg-white">
             {sidebar}
           </aside>
         </div>
       )}
-      <div className="min-w-0">
-        <header className="flex h-12 items-center border-b border-grayscale-4 px-4 md:hidden">
-          <button
-            type="button"
-            aria-label="Open navigation"
-            onClick={() => setDrawerOpen(true)}
-            className="rounded-md p-1.5 text-grayscale-10 hover:bg-grayscale-3"
-          >
-            <ListIcon size={19} />
-          </button>
-          <span className="ml-3 truncate text-sm font-semibold capitalize">
-            {mobileTitle}
-          </span>
-        </header>
-        <main className="min-w-0">{children}</main>
-      </div>
+      <header className="flex h-14 shrink-0 items-center justify-between border-b pr-3 pl-5 md:hidden">
+        <Logo className="text-base" markClassName="h-6" />
+        <IconButton
+          className="size-9"
+          aria-label="Open navigation"
+          onClick={() => setDrawerOpen(true)}
+        >
+          <PikaIcon icon={BurgerMenuThreeIcon} size={18} />
+        </IconButton>
+      </header>
+      {/* Pages scroll in here, so a records table can keep its header. */}
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
     </div>
   );
 }
