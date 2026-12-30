@@ -152,7 +152,7 @@ function Pricing() {
       className="scroll-mt-28 border-t px-3 pb-12 md:scroll-mt-0 md:px-6 md:pb-24 lg:px-16"
     >
       <div className="max-w-272 border-x">
-        <div className="px-3 pt-16 pb-10 md:px-6 md:pt-24 lg:px-8">
+        <div className="px-3 py-10 md:px-6 lg:px-8">
           <h2
             id="pricing-title"
             className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance"
