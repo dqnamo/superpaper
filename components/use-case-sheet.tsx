@@ -1,4 +1,5 @@
 import { Tabs } from "@base-ui/react/tabs";
+import { PikaIcon } from "@pikaicons/react";
 import { useState } from "react";
 import { cn } from "@/helpers/classname-helper";
 import {
@@ -126,11 +127,11 @@ function TabSlope({ active }: { active: boolean }) {
 }
 
 function SheetTabs({
-  tables,
+  useCase,
   active,
   left,
 }: {
-  tables: SampleTable[];
+  useCase: UseCase;
   active: string;
   left: number;
 }) {
@@ -141,7 +142,7 @@ function SheetTabs({
       // The open tab covers the table's top line, so the two join up.
       style={{ left, top: TOP - ROW + 1, animationDelay: rowDelay(0, true) }}
     >
-      {tables.map((table, index) => {
+      {useCase.tables.map((table, index) => {
         const isActive = table.name === active;
         return (
           <Tabs.Tab
@@ -162,6 +163,11 @@ function SheetTabs({
                   : "border-b bg-grayscale-2 text-grayscale-10 group-hover/tab:text-grayscale-12",
               )}
             >
+              <PikaIcon
+                icon={table.icon}
+                size={14}
+                className={cn("shrink-0", useCase.iconColor)}
+              />
               {table.name}
               <span className="font-mono text-[11px] font-normal text-grayscale-9">
                 {table.rows.length}
@@ -288,7 +294,7 @@ export function UseCaseSheet({
       }}
     >
       <SheetTabs
-        tables={useCase.tables}
+        useCase={useCase}
         active={active}
         left={room.cardWidth + GAP}
       />
