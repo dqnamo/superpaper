@@ -24,7 +24,7 @@ function useCurrentSection() {
     // The page renders after the browser looks for the address's #section.
     const target = window.location.hash.slice(1);
     if (SECTIONS.some((section) => section.id === target))
-      document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
+      document.getElementById(target)?.scrollIntoView();
 
     const update = () => {
       const { scrollHeight } = document.documentElement;
@@ -62,7 +62,7 @@ const navIdle =
 export function LandingShell({ children }: { children: ReactNode }) {
   const current = useCurrentSection();
   return (
-    <div className="landing min-h-dvh bg-white md:flex">
+    <div className="min-h-dvh bg-white md:flex">
       <aside className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-y-3 border-b border-grayscale-4 bg-white px-6 py-4 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-y-6 md:border-r md:border-b-0 md:p-5">
         <Logo className="text-base" markClassName="h-6" />
         <nav
