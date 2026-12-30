@@ -1,4 +1,6 @@
 import { CheckIcon } from "@phosphor-icons/react";
+import { BotIcon, DatabaseIcon, ServerIcon } from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
@@ -61,7 +63,49 @@ function Hero() {
   );
 }
 
-/** A card for each use case, right under the hero. */
+const FEATURES = [
+  {
+    icon: DatabaseIcon,
+    title: "It's a database",
+    body: "Make your own tables and fields, and link records to each other. Change them when your work changes.",
+  },
+  {
+    icon: ServerIcon,
+    title: "It's an MCP server",
+    body: "Your database has its own MCP address, so any app that supports MCP can use it.",
+  },
+  {
+    icon: BotIcon,
+    title: "It connects to your agents",
+    body: "Approve an agent, and it can read and write the same data you see. Undo anything it gets wrong.",
+  },
+];
+
+/** What Superpaper is, in three columns under the hero. */
+function Features() {
+  return (
+    <section
+      aria-label="Features"
+      className="px-6 pb-12 md:px-12 md:pb-24 lg:px-24"
+    >
+      <ul className="grid max-w-5xl gap-8 lg:grid-cols-3">
+        {FEATURES.map((feature) => (
+          <li key={feature.title}>
+            <PikaIcon icon={feature.icon} size={20} />
+            <h2 className="mt-3 text-sm font-medium leading-6">
+              {feature.title}
+            </h2>
+            <p className="mt-1 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
+              {feature.body}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A card for each use case. */
 function UseCases() {
   return (
     <section
@@ -89,7 +133,7 @@ function UseCases() {
   );
 }
 
-/** A section below the hero: a title, an introduction, then its content. */
+/** A titled section: a title, an introduction, then its content. */
 function Section({
   id,
   title,
@@ -120,54 +164,6 @@ function Section({
         <div className="mt-10">{children}</div>
       </div>
     </section>
-  );
-}
-
-const STEPS = [
-  {
-    title: "Shape it",
-    body: "Start with notes, tasks and tags. Then add your own tables and fields in the schema builder, which shows what each change does before you apply it.",
-  },
-  {
-    title: "Use it anywhere",
-    body: "Your browser keeps a copy of your workspace, so it opens fast and works offline. Changes sync when you are back online.",
-  },
-  {
-    title: "Connect your agents",
-    body: "Add your MCP address to an agent, sign in and approve it. It can then read and write the same data you see.",
-  },
-  {
-    title: "Undo mistakes",
-    body: "Every change to your records is kept for 30 days, with who made it. If an agent gets something wrong, undo it.",
-  },
-];
-
-function HowItWorks() {
-  return (
-    <Section
-      id="how-it-works"
-      title="How it works"
-      intro="One database for your work, shared by you and your agents."
-    >
-      <ol className="border-t border-grayscale-4">
-        {STEPS.map((step, index) => (
-          <li
-            key={step.title}
-            className="flex gap-6 border-b border-grayscale-4 py-6"
-          >
-            <span className="font-mono text-xs leading-6 text-grayscale-9">
-              {index + 1}
-            </span>
-            <div>
-              <h3 className="text-sm font-medium leading-6">{step.title}</h3>
-              <p className="mt-1 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
-                {step.body}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </Section>
   );
 }
 
@@ -252,8 +248,8 @@ export function LandingPage() {
   return (
     <LandingShell>
       <Hero />
+      <Features />
       <UseCases />
-      <HowItWorks />
       <Pricing />
     </LandingShell>
   );
