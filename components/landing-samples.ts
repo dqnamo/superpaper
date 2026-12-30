@@ -20,6 +20,8 @@ export type UseCase = {
   emoji: string;
   /** One line for the use cases section. */
   about: string;
+  /** Its card's background; the text on it is white. */
+  color: string;
   tables: SampleTable[];
 };
 
@@ -61,6 +63,7 @@ export const USE_CASES: UseCase[] = [
     label: "For you",
     emoji: "🙋",
     about: "Keep your notes and tasks together, and link one to the other.",
+    color: "bg-accent-9",
     tables: [
       {
         name: "Notes",
@@ -133,6 +136,7 @@ export const USE_CASES: UseCase[] = [
     label: "For founders",
     emoji: "🚀",
     about: "Follow your fundraise, your numbers and your investor updates.",
+    color: "bg-orange-600",
     tables: [
       {
         name: "Investors",
@@ -195,6 +199,7 @@ export const USE_CASES: UseCase[] = [
     label: "For writers",
     emoji: "✍️",
     about: "Take a piece from first idea to published, with its sources.",
+    color: "bg-violet-500",
     tables: [
       {
         name: "Drafts",
@@ -270,6 +275,7 @@ export const USE_CASES: UseCase[] = [
     label: "For researchers",
     emoji: "🔬",
     about: "Connect the papers you read to your experiments and findings.",
+    color: "bg-emerald-600",
     tables: [
       {
         name: "Papers",
@@ -353,6 +359,7 @@ export const USE_CASES: UseCase[] = [
     label: "For recruiters",
     emoji: "🤝",
     about: "See every candidate, the role they want and where they are.",
+    color: "bg-fuchsia-600",
     tables: [
       {
         name: "Candidates",
@@ -451,6 +458,7 @@ export const USE_CASES: UseCase[] = [
     label: "For developers",
     emoji: "💻",
     about: "Track issues and the releases that fix them.",
+    color: "bg-indigo-600",
     tables: [
       {
         name: "Issues",
@@ -494,6 +502,7 @@ export const USE_CASES: UseCase[] = [
     label: "For sales",
     emoji: "📈",
     about: "Keep deals and contacts up to date in one place.",
+    color: "bg-cyan-600",
     tables: [
       {
         name: "Deals",
@@ -545,6 +554,7 @@ export const USE_CASES: UseCase[] = [
     label: "For agents",
     emoji: "🤖",
     about: "Give your agents a memory, and a log of what they ran.",
+    color: "bg-red-500",
     tables: [
       {
         name: "Memories",

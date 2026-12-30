@@ -61,7 +61,10 @@ function Hero() {
         {USE_CASES.map((item) => (
           <li
             key={item.label}
-            className="flex aspect-[4/3] items-end rounded-2xl bg-accent-9 p-4 text-sm font-medium text-white"
+            className={cn(
+              "flex aspect-[3/4] items-end rounded-2xl p-4 text-sm font-medium text-white",
+              item.color,
+            )}
           >
             {item.label}
           </li>
