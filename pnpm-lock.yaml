@@ -23,6 +23,12 @@ importers:
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@pikaicons/core-free':
+        specifier: ^0.2.1
+        version: 0.2.1
+      '@pikaicons/react':
+        specifier: ^0.1.0
+        version: 0.1.0(react@19.2.8)
       '@radix-ui/colors':
         specifier: ^3.0.0
         version: 3.0.0
@@ -902,6 +908,14 @@ packages:
       react: '>= 16.8'
       react-dom: '>= 16.8'
 
+  '@pikaicons/core-free@0.2.1':
+    resolution: {integrity: sha512-9L9fY+xTXDG+INFlziJKauzramfja2XBcg8F5oHjviNMUdrhzwkQN8whX/tN9t7LQRmr5/eFTFFE7vlxoHG5rA==}
+
+  '@pikaicons/react@0.1.0':
+    resolution: {integrity: sha512-nsYPlDDKFCp34oRuVGGVTddOf+7iQpDR3Gue96ofLm6/TRsnRQpYkLhNZ0DrGcwXFe19WBhVKk+FaW9bHdEwwA==}
+    peerDependencies:
+      react: '>=17'
+
   '@playwright/test@1.62.1':
     resolution: {integrity: sha512-DTcUc8qii+cpHvtOwggMtBRMjKZHXYWdw8syRYu2vtzuq4Wxphqq4NfCs5Zt44L6mA8rfDfj+PHnxFc/FeK6mQ==}
     engines: {node: '>=20'}
@@ -1583,6 +1597,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -3062,6 +3077,12 @@ snapshots:
     dependencies:
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
+
+  '@pikaicons/core-free@0.2.1': {}
+
+  '@pikaicons/react@0.1.0(react@19.2.8)':
+    dependencies:
+      react: 19.2.8
 
   '@playwright/test@1.62.1':
     dependencies:

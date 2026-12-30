@@ -1,25 +1,56 @@
 import {
-  CurrencyDollarIcon,
-  HouseIcon,
-  type Icon,
-  LightbulbIcon,
-  SignInIcon,
-  SquaresFourIcon,
-} from "@phosphor-icons/react";
-import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+  BulbOnIcon,
+  CurrencySignDollarIcon,
+  GridDashboard02Icon,
+  HomeIcon,
+  LogInRightIcon,
+} from "@pikaicons/core-free";
+import { PikaIcon } from "@pikaicons/react";
+import { type ReactNode, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
-import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
-import { CloudflareLogo, GitHubLogo } from "./brand-icons";
 import { Logo } from "./logo";
-import { pill } from "./ui/pill";
 
-const NAV: { to: string; label: string; icon: Icon }[] = [
-  { to: "/", label: "Home", icon: HouseIcon },
-  { to: "/how-it-works", label: "How it works", icon: LightbulbIcon },
-  { to: "/use-cases", label: "Use cases", icon: SquaresFourIcon },
-  { to: "/pricing", label: "Pricing", icon: CurrencyDollarIcon },
+/** The homepage's sections, in order. Each `id` is its element's id. */
+const SECTIONS = [
+  { id: "home", label: "Home", icon: HomeIcon },
+  { id: "how-it-works", label: "How it works", icon: BulbOnIcon },
+  { id: "use-cases", label: "Use cases", icon: GridDashboard02Icon },
+  { id: "pricing", label: "Pricing", icon: CurrencySignDollarIcon },
 ];
+
+/** The section being read: the last to pass 40% of the way down the window. */
+function useCurrentSection() {
+  const [current, setCurrent] = useState(SECTIONS[0].id);
+  useEffect(() => {
+    // The page renders after the browser looks for the address's #section.
+    const target = window.location.hash.slice(1);
+    if (SECTIONS.some((section) => section.id === target))
+      document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
+
+    const update = () => {
+      const { scrollHeight } = document.documentElement;
+      const atEnd =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= scrollHeight - 2;
+      const passed = SECTIONS.filter(({ id }) => {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        return top !== undefined && top <= window.innerHeight * 0.4;
+      });
+      // The last section may be too short to get that far.
+      const section = atEnd ? SECTIONS.at(-1) : passed.at(-1);
+      setCurrent((section ?? SECTIONS[0]).id);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  return current;
+}
 
 const navItem =
   "flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent-8";
@@ -27,106 +58,42 @@ const navIdle =
   "text-grayscale-10 hover:bg-grayscale-3 hover:text-grayscale-12";
 
 /**
- * The public pages' chrome: a sidebar with the pages and a sign-in link. On
- * a phone it is a top bar, with the pages in a second row.
+ * The homepage's chrome: a sidebar that jumps between its sections, and a
+ * sign-in link. On a phone it is a top bar, with the sections in a second row.
  */
 export function LandingShell({ children }: { children: ReactNode }) {
+  const current = useCurrentSection();
   return (
-    <div className="min-h-dvh bg-white md:flex">
-      <aside className="flex flex-wrap items-center justify-between gap-y-3 border-b border-grayscale-4 px-6 py-4 md:sticky md:top-0 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-y-6 md:border-r md:border-b-0 md:p-5">
+    <div className="landing min-h-dvh bg-white md:flex">
+      <aside className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-y-3 border-b border-grayscale-4 bg-white px-6 py-4 md:h-dvh md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-y-6 md:border-r md:border-b-0 md:p-5">
         <Logo className="text-sm" markClassName="h-6" />
         <nav
           aria-label="Main"
           className="order-last -mx-2.5 flex w-[calc(100%+1.25rem)] gap-0.5 overflow-x-auto md:order-none md:flex-1 md:flex-col md:overflow-y-auto"
         >
-          {NAV.map(({ to, label, icon: ItemIcon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end
-              className={({ isActive }) =>
-                cn(
-                  navItem,
-                  isActive
-                    ? "bg-grayscale-3 font-medium text-grayscale-12"
-                    : navIdle,
-                )
-              }
+          {SECTIONS.map(({ id, label, icon }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              aria-current={current === id ? "location" : undefined}
+              className={cn(
+                navItem,
+                current === id
+                  ? "bg-grayscale-3 font-medium text-grayscale-12"
+                  : navIdle,
+              )}
             >
-              <ItemIcon size={16} className="max-md:hidden" />
+              <PikaIcon icon={icon} size={16} className="max-md:hidden" />
               {label}
-            </NavLink>
+            </a>
           ))}
         </nav>
         <Link to="/sign-in" className={cn(navItem, navIdle, "-mx-2.5")}>
-          <SignInIcon size={16} />
+          <PikaIcon icon={LogInRightIcon} size={16} />
           Sign in
         </Link>
       </aside>
-      {children}
-    </div>
-  );
-}
-
-/** A public page of text: a title, an introduction, then its content. */
-export function LandingArticle({
-  title,
-  intro,
-  children,
-}: {
-  title: string;
-  intro: string;
-  children: ReactNode;
-}) {
-  return (
-    <LandingShell>
-      <main className="min-w-0 flex-1 px-6 py-12 md:px-12 md:py-24 lg:px-24">
-        <div className="max-w-2xl">
-          <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
-            {title}
-          </h1>
-          <p className="mt-2 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
-            {intro}
-          </p>
-          <div className="mt-10">{children}</div>
-        </div>
-      </main>
-    </LandingShell>
-  );
-}
-
-/** A white pill link that opens in a new tab. */
-export function PillLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className={cn(pill.light, "h-9 px-4")}
-    >
-      {children}
-    </a>
-  );
-}
-
-/** A copy on the visitor's own Cloudflare account, and the source. */
-export function ProjectLinks() {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <PillLink href={DEPLOY_URL}>
-        <CloudflareLogo className="size-5" />
-        Deploy to Cloudflare
-      </PillLink>
-      <PillLink href={REPO_URL}>
-        <GitHubLogo className="size-4" />
-        GitHub
-      </PillLink>
+      <main className="min-w-0 flex-1">{children}</main>
     </div>
   );
 }

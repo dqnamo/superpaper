@@ -18,7 +18,7 @@ export type SampleTable = {
 export type UseCase = {
   label: string;
   emoji: string;
-  /** One line for the use cases page. */
+  /** One line for the use cases section. */
   about: string;
   tables: SampleTable[];
 };

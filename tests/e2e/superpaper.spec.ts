@@ -20,7 +20,7 @@ test("moves through the mocked magic-code screen with the keyboard", async ({
 test("opens the sign-in page from the homepage", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Deploy to Cloudflare" }),
+    page.getByRole("link", { name: "Deploy to Cloudflare" }).first(),
   ).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveCount(0);
   await page.getByRole("link", { name: "Sign in" }).click();
@@ -28,19 +28,28 @@ test("opens the sign-in page from the homepage", async ({ page }) => {
   await expect(page.getByLabel("Email")).toBeFocused();
 });
 
-test("moves between the public pages from the sidebar", async ({ page }) => {
+test("jumps between the homepage's sections from the sidebar", async ({
+  page,
+}) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
   for (const name of ["How it works", "Use cases", "Pricing"]) {
     await nav.getByRole("link", { name }).click();
-    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name }),
+    ).toBeInViewport();
     await expect(nav.getByRole("link", { name })).toHaveAttribute(
       "aria-current",
-      "page",
+      "location",
     );
   }
+  // An address with a section opens there.
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Pricing" }),
+  ).toBeInViewport();
   await nav.getByRole("link", { name: "Home" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
 });
 
 test("updates the schema and live sidebar from an exact plan", async ({

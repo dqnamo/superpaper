@@ -75,6 +75,13 @@ body {
   }
 }
 
+/* The homepage's sidebar scrolls between its sections. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
 ::selection {
   background: var(--accent-5);
 }
