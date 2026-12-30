@@ -44,7 +44,7 @@ function PillLink({
  */
 function ProjectLinks({ className }: { className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex flex-wrap gap-2 md:flex-col", className)}>
       <PillLink href={DEPLOY_URL}>
         <CloudflareLogo className="size-5" />
         Deploy to Cloudflare
@@ -85,7 +85,7 @@ function EmailSetupNotice() {
   return (
     <div
       role="note"
-      className="mb-8 rounded-xl border border-accent-6 bg-accent-2 p-4 text-sm leading-6 text-grayscale-11"
+      className="mb-8 wrap-anywhere rounded-xl border border-accent-6 bg-accent-2 p-4 text-sm leading-6 text-grayscale-11"
     >
       <p className="font-semibold text-grayscale-12">
         One step left: email for sign-in codes
@@ -147,32 +147,15 @@ export function AuthScreen({
   }
 
   return (
-    <main className="grid min-h-screen grid-cols-1 bg-grayscale-1 lg:grid-cols-[1.1fr_0.9fr]">
-      <section className="sticky top-0 hidden h-dvh overflow-hidden border-r border-grayscale-4 lg:flex lg:flex-col">
-        <Logo className="gap-2.5 px-12 pt-12 text-base" markClassName="h-7" />
-        {/* Centred in the space between the logo and the preview. */}
-        <div className="flex flex-1 flex-col items-start justify-center gap-5 px-12">
-          <div className="flex max-w-md flex-col gap-2">
-            <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
-              A portable and flexible database that you can connect to all your
-              agents.
-            </h1>
-            <p className="text-sm leading-6 text-grayscale-11 text-pretty">
-              Shape it like your work, use it from any browser, even offline,
-              and let every agent read and write it over MCP.
-            </p>
-          </div>
-          <ProjectLinks />
-        </div>
-        <LandingPreview className="ml-12 h-[52%] shrink-0" />
-      </section>
-      <section className="grid place-items-center p-6">
-        <form onSubmit={submit} className="w-full max-w-sm">
+    <main className="min-h-dvh bg-grayscale-1 md:flex">
+      {/* The sidebar; on a phone, the whole page. */}
+      <aside className="flex min-h-dvh flex-col p-6 md:sticky md:top-0 md:h-dvh md:min-h-0 md:w-64 md:shrink-0 md:overflow-y-auto md:border-r md:border-grayscale-4 md:p-5">
+        <Logo className="gap-2.5 text-base" markClassName="h-7" />
+        <form
+          onSubmit={submit}
+          className="mx-auto my-auto w-full max-w-sm py-10 md:my-0"
+        >
           {!emailReady && <EmailSetupNotice />}
-          <Logo
-            className="mb-10 gap-2.5 text-base lg:hidden"
-            markClassName="h-7"
-          />
           <h2 className="text-xl font-medium tracking-[-0.01em]">
             {sent ? "Check your inbox" : "Welcome back"}
           </h2>
@@ -238,10 +221,24 @@ export function AuthScreen({
               </button>
             )}
           </div>
-          <div className="mt-12 border-t border-grayscale-4 pt-6 lg:hidden">
-            <ProjectLinks />
-          </div>
         </form>
+        <ProjectLinks className="mt-auto" />
+      </aside>
+      <section className="sticky top-0 hidden h-dvh min-w-0 flex-1 flex-col overflow-hidden md:flex">
+        {/* Centred in the space above the preview. */}
+        <div className="flex flex-1 flex-col items-start justify-center px-12">
+          <div className="flex max-w-md flex-col gap-2">
+            <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
+              A portable and flexible database that you can connect to all your
+              agents.
+            </h1>
+            <p className="text-sm leading-6 text-grayscale-11 text-pretty">
+              Shape it like your work, use it from any browser, even offline,
+              and let every agent read and write it over MCP.
+            </p>
+          </div>
+        </div>
+        <LandingPreview className="ml-12 h-[52%] shrink-0" />
       </section>
     </main>
   );
