@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { CloudflareLogo, GitHubLogo } from "./brand-icons";
-import { LandingPreview } from "./landing-preview";
 import { USE_CASES } from "./landing-samples";
 import { LandingShell } from "./landing-shell";
 import { pill } from "./ui/pill";
@@ -37,10 +36,9 @@ function Hero() {
   return (
     <section
       id="home"
-      className="flex scroll-mt-28 flex-col overflow-hidden md:h-dvh md:min-h-[640px] md:scroll-mt-0"
+      className="flex scroll-mt-28 flex-col gap-12 px-6 py-12 md:scroll-mt-0 md:px-12 md:py-24 lg:px-24"
     >
-      {/* Centred in the space above the preview. */}
-      <div className="flex flex-1 flex-col items-start justify-center gap-5 px-6 py-12 md:px-12 md:py-0 lg:px-24">
+      <div className="flex flex-col items-start gap-5">
         <div className="flex max-w-md flex-col gap-2">
           <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
             A portable and flexible database that you can connect to all your
@@ -59,7 +57,16 @@ function Hero() {
           </PillLink>
         </div>
       </div>
-      <LandingPreview className="ml-6 h-[52%] shrink-0 max-md:h-[480px] md:ml-12 lg:ml-24" />
+      <ul className="grid max-w-5xl grid-cols-2 gap-3 lg:grid-cols-4">
+        {USE_CASES.map((item) => (
+          <li
+            key={item.label}
+            className="flex aspect-[4/3] items-end rounded-2xl bg-accent-9 p-4 text-sm font-medium text-white"
+          >
+            {item.label}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
