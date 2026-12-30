@@ -36,7 +36,7 @@ function Hero() {
   return (
     <section
       id="home"
-      className="flex scroll-mt-28 flex-col gap-12 px-6 py-12 md:scroll-mt-0 md:gap-24 md:px-12 md:py-24 lg:px-24"
+      className="scroll-mt-28 px-6 py-12 md:scroll-mt-0 md:px-12 md:py-24 lg:px-24"
     >
       <div className="flex flex-col items-start gap-5">
         <div className="flex max-w-md flex-col gap-2">
@@ -57,6 +57,21 @@ function Hero() {
           </PillLink>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** A card for each use case, right under the hero. */
+function UseCases() {
+  return (
+    <section
+      id="use-cases"
+      aria-labelledby="use-cases-title"
+      className="scroll-mt-32 px-6 pb-12 md:scroll-mt-24 md:px-12 md:pb-24 lg:px-24"
+    >
+      <h2 id="use-cases-title" className="sr-only">
+        Use cases
+      </h2>
       <ul className="grid max-w-5xl grid-cols-2 gap-3 lg:grid-cols-4">
         {USE_CASES.map((item) => (
           <li
@@ -156,40 +171,6 @@ function HowItWorks() {
   );
 }
 
-function UseCases() {
-  return (
-    <Section
-      id="use-cases"
-      title="Use cases"
-      intro="Your tables can be anything. Here are some ways to set them up."
-    >
-      <ul className="grid gap-x-8 border-t border-grayscale-4 sm:grid-cols-2">
-        {USE_CASES.map((item) => (
-          <li key={item.label} className="border-b border-grayscale-4 py-6">
-            <h3 className="flex items-center gap-2 text-sm font-medium leading-6">
-              <span aria-hidden="true">{item.emoji}</span>
-              {item.label}
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-grayscale-11 text-pretty">
-              {item.about}
-            </p>
-            <ul className="mt-3 flex flex-wrap gap-1" aria-label="Tables">
-              {item.tables.map((table) => (
-                <li
-                  key={table.name}
-                  className="rounded-md border border-grayscale-4 bg-grayscale-2 px-1.5 py-px text-xs text-grayscale-11"
-                >
-                  {table.name}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
 function Plan({
   name,
   note,
@@ -271,8 +252,8 @@ export function LandingPage() {
   return (
     <LandingShell>
       <Hero />
-      <HowItWorks />
       <UseCases />
+      <HowItWorks />
       <Pricing />
     </LandingShell>
   );

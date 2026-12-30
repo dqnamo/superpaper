@@ -17,7 +17,7 @@ const SECTIONS = [
   { id: "pricing", label: "Pricing", icon: CurrencySignDollarIcon },
 ];
 
-/** The section being read: the last to pass 40% of the way down the window. */
+/** The section being read: the last to pass a quarter of the way down the window. */
 function useCurrentSection() {
   const [current, setCurrent] = useState(SECTIONS[0].id);
   useEffect(() => {
@@ -28,15 +28,19 @@ function useCurrentSection() {
 
     const update = () => {
       const { scrollHeight } = document.documentElement;
-      const atEnd =
-        window.scrollY > 0 &&
-        window.scrollY + window.innerHeight >= scrollHeight - 2;
+      const atEnd = window.scrollY + window.innerHeight >= scrollHeight - 2;
       const passed = SECTIONS.filter(({ id }) => {
         const top = document.getElementById(id)?.getBoundingClientRect().top;
-        return top !== undefined && top <= window.innerHeight * 0.4;
+        return top !== undefined && top <= window.innerHeight * 0.25;
       });
       // The last section may be too short to get that far.
-      const section = atEnd ? SECTIONS.at(-1) : passed.at(-1);
+      // At the top, a tall window already shows the second one.
+      const section =
+        window.scrollY <= 0
+          ? SECTIONS[0]
+          : atEnd
+            ? SECTIONS.at(-1)
+            : passed.at(-1);
       setCurrent((section ?? SECTIONS[0]).id);
     };
     update();

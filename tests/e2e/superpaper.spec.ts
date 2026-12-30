@@ -35,9 +35,7 @@ test("jumps between the homepage's sections from the sidebar", async ({
   const nav = page.getByRole("navigation", { name: "Main" });
   for (const name of ["Use cases", "Pricing"]) {
     await nav.getByRole("link", { name }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name }),
-    ).toBeInViewport();
+    await expect(page.getByRole("region", { name })).toBeInViewport();
     await expect(nav.getByRole("link", { name })).toHaveAttribute(
       "aria-current",
       "location",
