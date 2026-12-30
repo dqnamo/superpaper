@@ -1,5 +1,5 @@
 /**
- * Sample workspaces for the landing page preview (landing-preview.tsx):
+ * Sample workspaces for the homepage's use cases (use-cases.tsx):
  * one per use case, each a few tables of made-up rows. Columns say how
  * their cells render: plain text, muted text, tags (comma-separated) or a
  * status badge.
@@ -19,7 +19,7 @@ import {
 
 export type ColumnKind = "text" | "muted" | "tags" | "status";
 
-export type SampleColumn = { label: string; kind?: ColumnKind; width?: string };
+export type SampleColumn = { label: string; kind?: ColumnKind };
 
 export type SampleTable = {
   name: string;
@@ -82,7 +82,7 @@ export const USE_CASES: UseCase[] = [
         columns: [
           { label: "title" },
           { label: "tags", kind: "tags" },
-          { label: "tasks", kind: "muted", width: "minmax(80px,0.6fr)" },
+          { label: "tasks", kind: "muted" },
           { label: "updatedAt", kind: "muted" },
         ],
         rows: [
@@ -105,7 +105,7 @@ export const USE_CASES: UseCase[] = [
           { label: "title" },
           { label: "status", kind: "status" },
           { label: "dueAt", kind: "muted" },
-          { label: "note", kind: "muted", width: "minmax(180px,1.5fr)" },
+          { label: "note", kind: "muted" },
         ],
         rows: [
           ["Draft Q1 roadmap", "In progress", "Dec 9", "Quarterly planning"],
@@ -156,7 +156,7 @@ export const USE_CASES: UseCase[] = [
           { label: "name" },
           { label: "firm", kind: "muted" },
           { label: "stage", kind: "status" },
-          { label: "check", kind: "muted", width: "minmax(90px,0.7fr)" },
+          { label: "check", kind: "muted" },
           { label: "lastContact", kind: "muted" },
         ],
         rows: [
@@ -218,7 +218,7 @@ export const USE_CASES: UseCase[] = [
         columns: [
           { label: "title" },
           { label: "status", kind: "status" },
-          { label: "words", kind: "muted", width: "minmax(80px,0.6fr)" },
+          { label: "words", kind: "muted" },
           { label: "publication", kind: "muted" },
           { label: "dueAt", kind: "muted" },
         ],
@@ -292,9 +292,9 @@ export const USE_CASES: UseCase[] = [
       {
         name: "Papers",
         columns: [
-          { label: "title", width: "minmax(240px,2.2fr)" },
+          { label: "title" },
           { label: "authors", kind: "muted" },
-          { label: "year", kind: "muted", width: "minmax(70px,0.5fr)" },
+          { label: "year", kind: "muted" },
           { label: "status", kind: "status" },
           { label: "topics", kind: "tags" },
         ],
@@ -380,7 +380,7 @@ export const USE_CASES: UseCase[] = [
           { label: "role", kind: "muted" },
           { label: "stage", kind: "status" },
           { label: "source", kind: "muted" },
-          { label: "nextStep", kind: "muted", width: "minmax(160px,1.3fr)" },
+          { label: "nextStep", kind: "muted" },
         ],
         rows: [
           [
@@ -475,7 +475,7 @@ export const USE_CASES: UseCase[] = [
       {
         name: "Issues",
         columns: [
-          { label: "title", width: "minmax(240px,2.2fr)" },
+          { label: "title" },
           { label: "severity", kind: "status" },
           { label: "status", kind: "status" },
           { label: "area", kind: "tags" },
@@ -522,7 +522,7 @@ export const USE_CASES: UseCase[] = [
           { label: "company" },
           { label: "contact", kind: "muted" },
           { label: "stage", kind: "status" },
-          { label: "value", kind: "muted", width: "minmax(90px,0.7fr)" },
+          { label: "value", kind: "muted" },
           { label: "closeDate", kind: "muted" },
         ],
         rows: [
@@ -571,7 +571,7 @@ export const USE_CASES: UseCase[] = [
       {
         name: "Memories",
         columns: [
-          { label: "fact", width: "minmax(260px,2.4fr)" },
+          { label: "fact" },
           { label: "agent", kind: "muted" },
           { label: "topics", kind: "tags" },
           { label: "learnedAt", kind: "muted" },

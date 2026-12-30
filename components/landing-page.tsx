@@ -6,10 +6,9 @@ import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { CloudflareLogo, GitHubLogo } from "./brand-icons";
-import { CardPattern } from "./card-pattern";
-import { USE_CASES } from "./landing-samples";
 import { LandingShell } from "./landing-shell";
 import { pill } from "./ui/pill";
+import { UseCases } from "./use-cases";
 
 /** A pill link that opens in a new tab. */
 function PillLink({ href, children }: { href: string; children: ReactNode }) {
@@ -99,41 +98,6 @@ function Features() {
             <p className="mt-1 max-w-md text-sm leading-6 text-grayscale-11 text-pretty">
               {feature.body}
             </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** A card for each use case. */
-function UseCases() {
-  return (
-    <section
-      id="use-cases"
-      aria-labelledby="use-cases-title"
-      className="scroll-mt-32 px-6 pb-12 md:scroll-mt-24 md:px-12 md:pb-24 lg:px-24"
-    >
-      <h2 id="use-cases-title" className="sr-only">
-        Use cases
-      </h2>
-      <ul className="grid max-w-5xl grid-cols-2 gap-3 lg:grid-cols-4">
-        {USE_CASES.map((item, index) => (
-          // The card moves inside its slot, so its edge can't slip out from
-          // under the pointer and flicker.
-          <li key={item.label} className="group relative hover:z-10">
-            <div
-              className={cn(
-                "relative flex aspect-[3/4] items-end overflow-hidden rounded-2xl p-4 text-sm font-medium text-white transition-[scale,rotate,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:shadow-xl motion-safe:group-hover:scale-[1.04] lg:max-xl:p-3",
-                index % 2
-                  ? "motion-safe:group-hover:rotate-[1.5deg]"
-                  : "motion-safe:group-hover:-rotate-[1.5deg]",
-                item.color,
-              )}
-            >
-              <CardPattern pattern={item.pattern} />
-              <span className="relative">{item.label}</span>
-            </div>
           </li>
         ))}
       </ul>

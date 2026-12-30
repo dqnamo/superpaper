@@ -50,6 +50,27 @@ test("jumps between the homepage's sections from the sidebar", async ({
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
 });
 
+test("opens a use case's sample tables from its card", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("button", { name: "For sales" });
+  const other = page.getByRole("button", { name: "For founders" });
+  const table = page.getByRole("table", { name: /Deals/ });
+  await card.click();
+  await expect(card).toHaveAttribute("aria-expanded", "true");
+  await expect(table).toBeVisible();
+  await expect(other).toBeHidden();
+  // The card ends in the corner, level with the table beside it.
+  await expect
+    .poll(async () => {
+      const [from, to] = [await card.boundingBox(), await table.boundingBox()];
+      return from && to && Math.abs(from.y - to.y) < 2 && from.x < to.x;
+    })
+    .toBe(true);
+  await card.click();
+  await expect(table).toBeHidden();
+  await expect(other).toBeVisible();
+});
+
 test("updates the schema and live sidebar from an exact plan", async ({
   page,
 }, testInfo) => {
