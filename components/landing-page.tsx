@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { DEPLOY_URL, REPO_URL } from "@/lib/deploy/button";
 import { CloudflareLogo, GitHubLogo } from "./brand-icons";
+import { CardPattern } from "./card-pattern";
 import { USE_CASES } from "./landing-samples";
 import { LandingShell } from "./landing-shell";
 import { pill } from "./ui/pill";
@@ -121,11 +122,12 @@ function UseCases() {
           <li
             key={item.label}
             className={cn(
-              "flex aspect-[3/4] items-end rounded-2xl p-4 text-sm font-medium text-white",
+              "relative flex aspect-[3/4] items-end overflow-hidden rounded-2xl p-4 text-sm lg:max-xl:p-3 font-medium text-white",
               item.color,
             )}
           >
-            {item.label}
+            <CardPattern weight={item.pattern} />
+            <span className="relative">{item.label}</span>
           </li>
         ))}
       </ul>
