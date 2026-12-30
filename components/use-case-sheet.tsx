@@ -58,6 +58,8 @@ const ROW = 36;
 const TOP = 60;
 /** Space between the card and what sits beside it. */
 const GAP = 16;
+/** The table's corner radius. */
+const RADIUS = 12;
 
 /** The table's place under the card, the same for every tab. */
 function placeTable({ tables }: UseCase, room: SheetRoom) {
@@ -112,7 +114,7 @@ function TabSlope({ active }: { active: boolean }) {
     <svg viewBox="0 0 48 36" aria-hidden="true" className="h-9 w-12 shrink-0">
       <path
         d="M0 0 H2 Q7 0 10.54 3.54 L39.46 32.46 Q43 36 48 36 H0 Z"
-        className={active ? "fill-white" : "fill-grayscale-2"}
+        className={active ? "fill-white" : "fill-grayscale-1"}
       />
       <path
         d="M0 0.5 H2 Q6.8 0.5 10.2 3.9 L39.1 32.8 Q42.8 35.5 48 35.5"
@@ -138,9 +140,15 @@ function SheetTabs({
   return (
     <Tabs.List
       aria-label="Tables"
-      className="absolute right-0 flex animate-cell-in overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
-      // The open tab covers the table's top line, so the two join up.
-      style={{ left, top: TOP - ROW + 1, animationDelay: rowDelay(0, true) }}
+      className="absolute flex animate-cell-in overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+      // The open tab covers the table's top line, so the two join up. The tabs
+      // end where that line does, before the rounded corner.
+      style={{
+        left,
+        right: RADIUS,
+        top: TOP - ROW + 1,
+        animationDelay: rowDelay(0, true),
+      }}
     >
       {useCase.tables.map((table, index) => {
         const isActive = table.name === active;
@@ -160,7 +168,7 @@ function SheetTabs({
                 "flex h-9 items-center gap-2 rounded-tl-lg border-t border-l pr-0.5 pl-3.5 text-sm transition-colors duration-150 ease-[ease] group-focus-visible/tab:underline",
                 isActive
                   ? "bg-white font-medium text-grayscale-12"
-                  : "border-b bg-grayscale-2 text-grayscale-10 group-hover/tab:text-grayscale-12",
+                  : "border-b bg-grayscale-1 text-grayscale-10 group-hover/tab:text-grayscale-12",
               )}
             >
               <PikaIcon
@@ -195,11 +203,10 @@ function SheetTable({
   wait: boolean;
 }) {
   const columns = fitColumns(table, width - ids);
-  // Each column's left edge, then the table's right one.
-  const edges = [0, ids];
+  // Where each column but the first starts.
+  const edges = [ids];
   for (const column of columns.slice(0, -1))
     edges.push(edges[edges.length - 1] + column.width);
-  edges.push(width - 1);
   const row = (index: number) => ({
     height: ROW,
     animationDelay: rowDelay(index, wait),
@@ -211,7 +218,7 @@ function SheetTable({
           key={x}
           aria-hidden="true"
           className="absolute top-0 h-full w-px origin-top animate-draw-y bg-grayscale-4"
-          style={{ left: x, animationDelay: lineDelay(index * 2, wait) }}
+          style={{ left: x, animationDelay: lineDelay(index * 2 + 2, wait) }}
         />
       ))}
       <table className="absolute top-0 left-0 w-full table-fixed border-collapse text-left text-sm">
@@ -271,6 +278,41 @@ function SheetTable({
 }
 
 /**
+ * The table's rounded outline, drawn from its top-left corner both ways round
+ * to the bottom-right one.
+ */
+function SheetOutline({ width, height }: { width: number; height: number }) {
+  // Half a pixel in, so the 1px lines are sharp.
+  const right = width - 0.5;
+  const bottom = height - 0.5;
+  const arc = `A${RADIUS} ${RADIUS} 0 0`;
+  const start = `M0.5 ${RADIUS + 0.5}`;
+  const end = `${right} ${bottom - RADIUS}`;
+  return (
+    <svg
+      width={width}
+      height={height}
+      aria-hidden="true"
+      className="absolute inset-0 fill-none stroke-grayscale-4"
+    >
+      {[
+        `${start} ${arc} 1 ${RADIUS + 0.5} 0.5 H${right - RADIUS} ${arc} 1 ${right} ${RADIUS + 0.5} V${bottom - RADIUS}`,
+        `${start} V${bottom - RADIUS} ${arc} 0 ${RADIUS + 0.5} ${bottom} H${right - RADIUS} ${arc} 0 ${end}`,
+      ].map((path) => (
+        <path
+          key={path}
+          d={path}
+          pathLength={1}
+          strokeDasharray={1}
+          className="animate-draw-path"
+          style={{ animationDelay: lineDelay(0, true) }}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/**
  * A use case's sample tables, one per tab, on a sheet whose top-left corner
  * lies under the card. Its lines are drawn out from there, then its rows
  * appear.
@@ -285,6 +327,7 @@ export function UseCaseSheet({
   const [active, setActive] = useState(useCase.tables[0].name);
   const [switched, setSwitched] = useState(false);
   const { left, ids, rows, width } = placeTable(useCase, room);
+  const height = rows * ROW + 1;
   return (
     <Tabs.Root
       value={active}
@@ -298,19 +341,17 @@ export function UseCaseSheet({
         active={active}
         left={room.cardWidth + GAP}
       />
-      <div
-        className="absolute"
-        style={{ left, top: TOP, width, height: rows * ROW + 1 }}
-      >
-        {Array.from({ length: rows + 1 }, (_, index) => (
+      <div className="absolute" style={{ left, top: TOP, width, height }}>
+        <SheetOutline width={width} height={height} />
+        {Array.from({ length: rows - 1 }, (_, index) => (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: lines have no identity
             key={index}
             aria-hidden="true"
             className="absolute left-0 h-px w-full origin-left animate-draw-x bg-grayscale-4"
             style={{
-              top: index * ROW,
-              animationDelay: lineDelay(index, true),
+              top: (index + 1) * ROW,
+              animationDelay: lineDelay(index + 1, true),
             }}
           />
         ))}
