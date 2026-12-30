@@ -1,14 +1,15 @@
 import {
+  ArrowRightIcon,
   CurrencySignDollarIcon,
   GridDashboard02Icon,
   HomeIcon,
-  LogInRightIcon,
 } from "@pikaicons/core-free";
 import { PikaIcon } from "@pikaicons/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { Logo } from "./logo";
+import { pill } from "./ui/pill";
 
 /** The homepage sections in the sidebar, in order. Each `id` is an element's. */
 const SECTIONS = [
@@ -61,7 +62,7 @@ const navIdle =
 
 /**
  * The homepage's chrome: a sidebar that jumps between its sections, and a
- * sign-in link. On a phone it is a top bar, with the sections in a second row.
+ * sign-in button. On a phone it is a top bar, with the sections in a second row.
  */
 export function LandingShell({ children }: { children: ReactNode }) {
   const current = useCurrentSection();
@@ -90,9 +91,15 @@ export function LandingShell({ children }: { children: ReactNode }) {
             </a>
           ))}
         </nav>
-        <Link to="/sign-in" className={cn(navItem, navIdle, "-mx-2.5")}>
-          <PikaIcon icon={LogInRightIcon} size={16} />
+        <Link
+          to="/sign-in"
+          className={cn(
+            pill.blue,
+            "h-8 px-3.5 md:-mx-2.5 md:h-9 md:justify-between md:px-4",
+          )}
+        >
           Sign in
+          <PikaIcon icon={ArrowRightIcon} size={16} />
         </Link>
       </aside>
       <main className="min-w-0 flex-1">{children}</main>

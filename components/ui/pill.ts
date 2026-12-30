@@ -1,5 +1,5 @@
 /**
- * The landing page's pill style: flat light buttons, dark buttons with a top
+ * The landing page's pill style: flat light and blue buttons, dark buttons with a top
  * highlight and a soft lift, and inputs with a soft inner shadow.
  * Class strings, so links, buttons and inputs can all share them.
  */
@@ -12,6 +12,8 @@ export const pill = {
   light: [base, "bg-grayscale-2 text-grayscale-12 hover:bg-grayscale-3"].join(
     " ",
   ),
+  /** Flat, in the brand blue, for signing in. */
+  blue: [base, "bg-accent-9 text-white hover:bg-accent-10"].join(" "),
   /** Near-black, for the main action. */
   dark: [
     base,
