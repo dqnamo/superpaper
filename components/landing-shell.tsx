@@ -1,5 +1,4 @@
 import {
-  BulbOnIcon,
   CurrencySignDollarIcon,
   GridDashboard02Icon,
   HomeIcon,
@@ -11,10 +10,9 @@ import { Link } from "react-router";
 import { cn } from "@/helpers/classname-helper";
 import { Logo } from "./logo";
 
-/** The homepage's sections, in order. Each `id` is its element's id. */
+/** The homepage sections in the sidebar, in order. Each `id` is an element's. */
 const SECTIONS = [
   { id: "home", label: "Home", icon: HomeIcon },
-  { id: "how-it-works", label: "How it works", icon: BulbOnIcon },
   { id: "use-cases", label: "Use cases", icon: GridDashboard02Icon },
   { id: "pricing", label: "Pricing", icon: CurrencySignDollarIcon },
 ];
