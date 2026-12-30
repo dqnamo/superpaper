@@ -17,6 +17,17 @@ test("moves through the mocked magic-code screen with the keyboard", async ({
   await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 
+test("opens the sign-in page from the homepage", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Deploy to Cloudflare" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/sign-in");
+  await expect(page.getByLabel("Email")).toBeFocused();
+});
+
 test("updates the schema and live sidebar from an exact plan", async ({
   page,
 }, testInfo) => {

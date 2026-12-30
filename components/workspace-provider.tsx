@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useLocation } from "react-router";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { auth } from "@/lib/auth/client";
 import {
@@ -21,6 +22,7 @@ import type { SchemaSpec } from "@/lib/schema/spec";
 import { SyncClient } from "@/lib/sync/client";
 import { idbStorage } from "@/lib/sync/storage";
 import { AuthScreen } from "./auth-screen";
+import { LandingPage } from "./landing-page";
 import { Spinner } from "./ui/status";
 
 export type WorkspaceUser = {
@@ -102,6 +104,7 @@ export function WorkspaceProvider({
   syncURL: string;
   children: ReactNode;
 }) {
+  const { pathname } = useLocation();
   const state = auth.useAuth();
   const user = state.user;
   const [initialSchema, setInitialSchema] = useState<SchemaSpec>();
@@ -184,7 +187,8 @@ export function WorkspaceProvider({
         {state.error.message}
       </main>
     );
-  if (!user || !sync) return <AuthScreen />;
+  if (!user || !sync)
+    return pathname === "/" ? <LandingPage /> : <AuthScreen />;
   if (error)
     return (
       <main className="grid min-h-screen place-items-center p-6">
