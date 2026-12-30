@@ -118,16 +118,22 @@ function UseCases() {
         Use cases
       </h2>
       <ul className="grid max-w-5xl grid-cols-2 gap-3 lg:grid-cols-4">
-        {USE_CASES.map((item) => (
-          <li
-            key={item.label}
-            className={cn(
-              "relative flex aspect-[3/4] items-end overflow-hidden rounded-2xl p-4 text-sm lg:max-xl:p-3 font-medium text-white",
-              item.color,
-            )}
-          >
-            <CardPattern pattern={item.pattern} />
-            <span className="relative">{item.label}</span>
+        {USE_CASES.map((item, index) => (
+          // The card moves inside its slot, so its edge can't slip out from
+          // under the pointer and flicker.
+          <li key={item.label} className="group relative hover:z-10">
+            <div
+              className={cn(
+                "relative flex aspect-[3/4] items-end overflow-hidden rounded-2xl p-4 text-sm font-medium text-white transition-[scale,rotate,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:shadow-xl motion-safe:group-hover:scale-[1.04] lg:max-xl:p-3",
+                index % 2
+                  ? "motion-safe:group-hover:rotate-[1.5deg]"
+                  : "motion-safe:group-hover:-rotate-[1.5deg]",
+                item.color,
+              )}
+            >
+              <CardPattern pattern={item.pattern} />
+              <span className="relative">{item.label}</span>
+            </div>
           </li>
         ))}
       </ul>
