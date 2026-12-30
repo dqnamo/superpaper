@@ -36,7 +36,7 @@ function Hero() {
   return (
     <section
       id="home"
-      className="flex scroll-mt-28 flex-col gap-12 px-6 py-12 md:scroll-mt-0 md:px-12 md:py-24 lg:px-24"
+      className="flex scroll-mt-28 flex-col gap-12 px-6 py-12 md:scroll-mt-0 md:gap-24 md:px-12 md:py-24 lg:px-24"
     >
       <div className="flex flex-col items-start gap-5">
         <div className="flex max-w-md flex-col gap-2">
