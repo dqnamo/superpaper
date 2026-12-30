@@ -62,10 +62,13 @@ function Hero() {
           <li
             key={item.label}
             className={cn(
-              "flex aspect-[3/4] items-end rounded-2xl p-4 text-sm font-medium text-white",
+              "flex aspect-[3/4] flex-col justify-end gap-2 rounded-2xl p-4 text-sm font-medium text-white",
               item.color,
             )}
           >
+            <span aria-hidden="true" className="text-2xl leading-none">
+              {item.emoji}
+            </span>
             {item.label}
           </li>
         ))}
