@@ -46,7 +46,7 @@ export function LandingPage() {
       </aside>
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden md:sticky md:top-0 md:h-dvh">
         {/* Centred in the space above the preview. */}
-        <div className="flex flex-1 flex-col items-start justify-center gap-5 px-6 py-12 md:px-12 md:py-0">
+        <div className="flex flex-1 flex-col items-start justify-center gap-5 px-6 py-12 md:px-12 md:py-0 lg:px-24">
           <div className="flex max-w-md flex-col gap-2">
             <h1 className="text-xl font-medium leading-snug tracking-[-0.01em] text-balance">
               A portable and flexible database that you can connect to all your
@@ -69,7 +69,7 @@ export function LandingPage() {
             </PillLink>
           </div>
         </div>
-        <LandingPreview className="ml-6 h-[52%] shrink-0 max-md:h-[480px] md:ml-12" />
+        <LandingPreview className="ml-6 h-[52%] shrink-0 max-md:h-[480px] md:ml-12 lg:ml-24" />
       </main>
     </div>
   );
