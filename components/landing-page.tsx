@@ -9,7 +9,7 @@ import { USE_CASES } from "./landing-samples";
 import { LandingShell } from "./landing-shell";
 import { pill } from "./ui/pill";
 
-/** A white pill link that opens in a new tab. */
+/** A pill link that opens in a new tab. */
 function PillLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a

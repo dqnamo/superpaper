@@ -114,10 +114,10 @@ export function LandingPreview({ className }: { className?: string }) {
               setActive(0);
             }}
             className={cn(
-              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border pr-3 pl-2.5 text-xs font-medium transition-colors duration-150",
+              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-2.5 text-xs font-medium transition-colors duration-150",
               index === useCase
-                ? "border-grayscale-12 bg-grayscale-12 text-grayscale-0"
-                : "border-grayscale-5 bg-grayscale-0 text-grayscale-11 hover:border-grayscale-7 hover:text-grayscale-12",
+                ? "bg-grayscale-12 text-grayscale-0"
+                : "bg-grayscale-1 text-grayscale-11 hover:bg-grayscale-2 hover:text-grayscale-12",
             )}
           >
             <span aria-hidden="true">{item.emoji}</span>
