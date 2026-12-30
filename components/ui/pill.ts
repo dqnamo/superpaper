@@ -9,7 +9,7 @@ const base =
 
 export const pill = {
   /** Flat, faint grey, for secondary actions. */
-  light: [base, "bg-grayscale-1 text-grayscale-12 hover:bg-grayscale-2"].join(
+  light: [base, "bg-grayscale-2 text-grayscale-12 hover:bg-grayscale-3"].join(
     " ",
   ),
   /** Near-black, for the main action. */

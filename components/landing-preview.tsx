@@ -117,7 +117,7 @@ export function LandingPreview({ className }: { className?: string }) {
               "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-2.5 text-xs font-medium transition-colors duration-150",
               index === useCase
                 ? "bg-grayscale-12 text-grayscale-0"
-                : "bg-grayscale-1 text-grayscale-11 hover:bg-grayscale-2 hover:text-grayscale-12",
+                : "bg-grayscale-2 text-grayscale-11 hover:bg-grayscale-3 hover:text-grayscale-12",
             )}
           >
             <span aria-hidden="true">{item.emoji}</span>
