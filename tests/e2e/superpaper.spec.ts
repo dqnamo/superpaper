@@ -28,6 +28,21 @@ test("opens the sign-in page from the homepage", async ({ page }) => {
   await expect(page.getByLabel("Email")).toBeFocused();
 });
 
+test("moves between the public pages from the sidebar", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const name of ["How it works", "Use cases", "Pricing"]) {
+    await nav.getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(nav.getByRole("link", { name })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
+  await nav.getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL("/");
+});
+
 test("updates the schema and live sidebar from an exact plan", async ({
   page,
 }, testInfo) => {

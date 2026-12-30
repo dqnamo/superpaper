@@ -53,6 +53,10 @@ const pages: RouteObject[] = [
   // The landing page is the root: signed out, it is the pitch (with the
   // Deploy to Cloudflare button); signed in, the workspace.
   { path: "landing", element: <Navigate to="/" replace /> },
+  // Public pages, the same signed in or out.
+  { path: "how-it-works", lazy: page(() => import("./pages/how-it-works")) },
+  { path: "use-cases", lazy: page(() => import("./pages/use-cases")) },
+  { path: "pricing", lazy: page(() => import("./pages/pricing")) },
   // The Playwright harness, only in builds made for e2e tests.
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === "1"
     ? [{ path: "e2e-test", lazy: page(() => import("./pages/e2e-test")) }]

@@ -15,7 +15,13 @@ export type SampleTable = {
   rows: string[][];
 };
 
-export type UseCase = { label: string; emoji: string; tables: SampleTable[] };
+export type UseCase = {
+  label: string;
+  emoji: string;
+  /** One line for the use cases page. */
+  about: string;
+  tables: SampleTable[];
+};
 
 /** Status badge colours, by status. Anything not listed is grey. */
 export const STATUS_TONES: Record<string, "blue" | "green" | "red"> = {
@@ -54,6 +60,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For you",
     emoji: "🙋",
+    about: "Keep your notes and tasks together, and link one to the other.",
     tables: [
       {
         name: "Notes",
@@ -125,6 +132,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For founders",
     emoji: "🚀",
+    about: "Follow your fundraise, your numbers and your investor updates.",
     tables: [
       {
         name: "Investors",
@@ -186,6 +194,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For writers",
     emoji: "✍️",
+    about: "Take a piece from first idea to published, with its sources.",
     tables: [
       {
         name: "Drafts",
@@ -260,6 +269,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For researchers",
     emoji: "🔬",
+    about: "Connect the papers you read to your experiments and findings.",
     tables: [
       {
         name: "Papers",
@@ -342,6 +352,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For recruiters",
     emoji: "🤝",
+    about: "See every candidate, the role they want and where they are.",
     tables: [
       {
         name: "Candidates",
@@ -439,6 +450,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For developers",
     emoji: "💻",
+    about: "Track issues and the releases that fix them.",
     tables: [
       {
         name: "Issues",
@@ -481,6 +493,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For sales",
     emoji: "📈",
+    about: "Keep deals and contacts up to date in one place.",
     tables: [
       {
         name: "Deals",
@@ -531,6 +544,7 @@ export const USE_CASES: UseCase[] = [
   {
     label: "For agents",
     emoji: "🤖",
+    about: "Give your agents a memory, and a log of what they ran.",
     tables: [
       {
         name: "Memories",
