@@ -8,10 +8,10 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-full border text-sm font-medium outline-none transition-[background-color,box-shadow,transform,opacity] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent-8 focus-visible:ring-offset-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transform-none";
 
 export const pill = {
-  /** Flat white with a border, for secondary actions. */
+  /** Flat white with a thicker bottom border, for secondary actions. */
   light: [
     base,
-    "border-grayscale-5 bg-white text-grayscale-12 hover:bg-grayscale-2",
+    "border-b-2 border-grayscale-5 bg-white text-grayscale-12 hover:bg-grayscale-2",
     "dark:border-grayscale-6 dark:bg-grayscale-3 dark:hover:bg-grayscale-4",
   ].join(" "),
   /** Near-black, for the main action. */
