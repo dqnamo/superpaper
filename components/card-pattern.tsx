@@ -1,44 +1,61 @@
-/**
- * The homepage cards' motif: a square of cells, each crossed by a diagonal
- * bar. Only the bars' weight changes, so every card's picture is one
- * function of where a cell is.
- */
+import type { Pattern } from "./card-patterns";
 
-/** How heavy a cell's bar is, from 0 (none) to 1 (fills the cell). */
-export type Weight = (column: number, row: number) => number;
-
-/** Cells to a side. */
-const CELLS = 10;
+/** Cells across, and down from the top; the rows below hold the label. */
+const CELLS = 12;
 /** A cell's size in the drawing's own units. */
-const CELL = 30;
-const SIZE = CELLS * CELL;
+const CELL = 25;
+const WIDTH = CELLS * CELL;
+const HEIGHT = 16 * CELL;
 
-function draw(weight: Weight) {
+function gridLines() {
+  let path = "";
+  for (let x = CELL; x < WIDTH; x += CELL) path += `M${x} 0V${HEIGHT}`;
+  for (let y = CELL; y < HEIGHT; y += CELL) path += `M0 ${y}H${WIDTH}`;
+  return path;
+}
+
+/**
+ * Each cell with a rounded hole cut out, which leaves its four corners. A
+ * strong cell's hole is a full circle. Corners of neighbours meet as stars.
+ */
+function corners(pattern: Pattern) {
   let path = "";
   for (let row = 0; row < CELLS; row++) {
     for (let column = 0; column < CELLS; column++) {
-      const heavy = Math.min(1, Math.max(0, weight(column, row)));
-      const half = Math.round(heavy * CELL * 5) / 10;
-      if (half < 0.4) continue;
-      // From the bottom-left corner to the top-right, cut square to the cell.
-      const x = column * CELL;
-      const y = row * CELL;
-      const long = CELL - half;
-      path += `M${x} ${y + CELL}v${-half}L${x + long} ${y}h${half}v${half}L${x + half} ${y + CELL}Z`;
+      const strength = Math.min(1, pattern(column, row));
+      if (strength <= 0) continue;
+      const r = Math.round(strength * CELL * 50) / 100;
+      const left = column * CELL;
+      const top = row * CELL;
+      const right = left + CELL;
+      const bottom = top + CELL;
+      const arc = `a${r} ${r} 0 0 0`;
+      path +=
+        `M${left} ${top}h${r}${arc} ${-r} ${r}Z` +
+        `M${right} ${top}v${r}${arc} ${-r} ${-r}Z` +
+        `M${right} ${bottom}h${-r}${arc} ${r} ${-r}Z` +
+        `M${left} ${bottom}v${-r}${arc} ${r} ${r}Z`;
     }
   }
   return path;
 }
 
-/** Drawn across the top of its card, in white over the card's colour. */
-export function CardPattern({ weight }: { weight: Weight }) {
+const GRID = gridLines();
+
+/** A use-case card's picture, in white over the card's colour. */
+export function CardPattern({ pattern }: { pattern: Pattern }) {
   return (
     <svg
-      viewBox={`0 0 ${SIZE} ${SIZE}`}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       aria-hidden="true"
-      className="absolute inset-x-0 top-0 w-full"
+      className="absolute inset-0 size-full"
     >
-      <path d={draw(weight)} className="fill-white/40" />
+      <path
+        d={GRID}
+        className="fill-none stroke-white/15"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path d={corners(pattern)} className="fill-white/80" />
     </svg>
   );
 }

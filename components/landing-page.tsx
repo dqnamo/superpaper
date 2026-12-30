@@ -126,7 +126,7 @@ function UseCases() {
               item.color,
             )}
           >
-            <CardPattern weight={item.pattern} />
+            <CardPattern pattern={item.pattern} />
             <span className="relative">{item.label}</span>
           </li>
         ))}

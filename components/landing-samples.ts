@@ -5,7 +5,17 @@
  * status badge.
  */
 
-import type { Weight } from "./card-pattern";
+import {
+  cluster,
+  code,
+  columns,
+  growth,
+  network,
+  type Pattern,
+  pair,
+  rings,
+  text,
+} from "./card-patterns";
 
 export type ColumnKind = "text" | "muted" | "tags" | "status";
 
@@ -22,8 +32,8 @@ export type UseCase = {
   emoji: string;
   /** Its card's background; the text on it is white. */
   color: string;
-  /** Its card's pattern (card-pattern.tsx). */
-  pattern: Weight;
+  /** Its card's picture. */
+  pattern: Pattern;
   tables: SampleTable[];
 };
 
@@ -60,17 +70,12 @@ export const STATUS_TONES: Record<string, "blue" | "green" | "red"> = {
   Failed: "red",
 };
 
-/** How far a cell is from a point, in cells. */
-const from = (x: number, y: number, column: number, row: number) =>
-  Math.hypot(column - x, row - y);
-
 export const USE_CASES: UseCase[] = [
   {
     label: "For you",
     emoji: "🙋",
     color: "bg-accent-9",
-    // One spot, heaviest in the middle.
-    pattern: (x, y) => 1 - from(4.5, 4.5, x, y) / 5.4,
+    pattern: cluster,
     tables: [
       {
         name: "Notes",
@@ -143,8 +148,7 @@ export const USE_CASES: UseCase[] = [
     label: "For founders",
     emoji: "🚀",
     color: "bg-orange-600",
-    // Growing up and to the right.
-    pattern: (x, y) => 0.06 + ((x + 9 - y) / 18) ** 2 * 0.94,
+    pattern: growth,
     tables: [
       {
         name: "Investors",
@@ -207,8 +211,7 @@ export const USE_CASES: UseCase[] = [
     label: "For writers",
     emoji: "✍️",
     color: "bg-violet-500",
-    // Lines of text.
-    pattern: (_, y) => 0.1 + 0.8 * (0.5 + 0.5 * Math.cos(y * 1.26)),
+    pattern: text,
     tables: [
       {
         name: "Drafts",
@@ -284,9 +287,7 @@ export const USE_CASES: UseCase[] = [
     label: "For researchers",
     emoji: "🔬",
     color: "bg-emerald-600",
-    // Rings around a finding.
-    pattern: (x, y) =>
-      0.1 + 0.8 * Math.abs(Math.cos(from(4.5, 4.5, x, y) * 0.9)),
+    pattern: rings,
     tables: [
       {
         name: "Papers",
@@ -370,8 +371,7 @@ export const USE_CASES: UseCase[] = [
     label: "For recruiters",
     emoji: "🤝",
     color: "bg-fuchsia-600",
-    // Two spots that meet.
-    pattern: (x, y) => 1 - Math.min(from(2, 7, x, y), from(7, 2, x, y)) / 3.8,
+    pattern: pair,
     tables: [
       {
         name: "Candidates",
@@ -470,9 +470,7 @@ export const USE_CASES: UseCase[] = [
     label: "For developers",
     emoji: "💻",
     color: "bg-indigo-600",
-    // Blocks, on and off.
-    pattern: (x, y) =>
-      (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? 0.75 : 0.14,
+    pattern: code,
     tables: [
       {
         name: "Issues",
@@ -516,8 +514,7 @@ export const USE_CASES: UseCase[] = [
     label: "For sales",
     emoji: "📈",
     color: "bg-cyan-600",
-    // Filling up.
-    pattern: (_, y) => 0.06 + (y / 9) ** 1.5 * 0.9,
+    pattern: columns,
     tables: [
       {
         name: "Deals",
@@ -569,8 +566,7 @@ export const USE_CASES: UseCase[] = [
     label: "For agents",
     emoji: "🤖",
     color: "bg-red-500",
-    // Signals along the wires.
-    pattern: (x, y) => ((x + y) % 3 ? 0.12 : 0.62),
+    pattern: network,
     tables: [
       {
         name: "Memories",
