@@ -61,15 +61,15 @@ const GAP = 16;
 /** The table's place under the card, the same for every tab. */
 function placeTable({ tables }: UseCase, room: SheetRoom) {
   const left = Math.round(room.cardWidth * 0.4);
-  // The first column runs under the card, so it only holds row numbers.
-  const numbers = room.cardWidth + GAP - left;
+  // The first column runs under the card, so it only holds record ids.
+  const ids = room.cardWidth + GAP - left;
   const longest = Math.max(...tables.map((table) => table.rows.length));
   const rows = Math.min(
     Math.floor((room.height - TOP) / ROW),
     // At least a few rows show below the card.
     Math.max(longest + 1, Math.ceil((room.cardHeight - TOP) / ROW) + 3),
   );
-  return { left, numbers, rows, width: room.width - left };
+  return { left, ids, rows, width: room.width - left };
 }
 
 /** As many columns as fit beside the card; with room, the first is wider. */
@@ -86,6 +86,14 @@ function fitColumns(table: SampleTable, space: number) {
     ...column,
     width: index === 0 ? share * first : share,
   }));
+}
+
+/** A made-up record id, like 7f3a9c2e: always the same for the same row. */
+function recordId(table: SampleTable, row: string[]) {
+  let hash = 0x811c9dc5;
+  for (const letter of [table.name, ...row].join())
+    hash = Math.imul(hash ^ letter.charCodeAt(0), 0x01000193);
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 /** The first drawing waits for the card to arrive; later tabs don't. */
@@ -169,20 +177,20 @@ function SheetTabs({
 
 function SheetTable({
   table,
-  numbers,
+  ids,
   rows,
   width,
   wait,
 }: {
   table: SampleTable;
-  numbers: number;
+  ids: number;
   rows: number;
   width: number;
   wait: boolean;
 }) {
-  const columns = fitColumns(table, width - numbers);
+  const columns = fitColumns(table, width - ids);
   // Each column's left edge, then the table's right one.
-  const edges = [0, numbers];
+  const edges = [0, ids];
   for (const column of columns.slice(0, -1))
     edges.push(edges[edges.length - 1] + column.width);
   edges.push(width - 1);
@@ -203,7 +211,7 @@ function SheetTable({
       <table className="absolute top-0 left-0 w-full table-fixed border-collapse text-left text-sm">
         <caption className="sr-only">{table.name}</caption>
         <colgroup>
-          <col style={{ width: numbers }} />
+          <col style={{ width: ids }} />
           {columns.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
           ))}
@@ -214,7 +222,7 @@ function SheetTable({
             style={row(0)}
           >
             <th scope="col" className="px-3 py-0 font-normal">
-              #
+              id
             </th>
             {columns.map((column) => (
               <th
@@ -236,7 +244,7 @@ function SheetTable({
               style={row(index + 1)}
             >
               <td className="px-3 py-0 font-mono text-[11px] text-grayscale-9">
-                {index + 1}
+                {recordId(table, values)}
               </td>
               {columns.map((column, at) => (
                 <td key={column.label} className="px-3 py-0">
@@ -270,7 +278,7 @@ export function UseCaseSheet({
 }) {
   const [active, setActive] = useState(useCase.tables[0].name);
   const [switched, setSwitched] = useState(false);
-  const { left, numbers, rows, width } = placeTable(useCase, room);
+  const { left, ids, rows, width } = placeTable(useCase, room);
   return (
     <Tabs.Root
       value={active}
@@ -304,7 +312,7 @@ export function UseCaseSheet({
           <Tabs.Panel key={table.name} value={table.name} tabIndex={-1}>
             <SheetTable
               table={table}
-              numbers={numbers}
+              ids={ids}
               rows={rows}
               width={width}
               wait={!switched}
